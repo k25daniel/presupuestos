@@ -169,18 +169,14 @@ app.post('/api/auth/google', async (req, res) => {
   }
 
   try {
-    const credPath = path.join(__dirname, '..', 'data', 'credentials.json');
-    let clientId = '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com';
-    if (fs.existsSync(credPath)) {
-      try {
-        const creds = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
-        if (creds.clientId) clientId = creds.clientId;
-      } catch (e) {}
-    }
+    const allowedAudiences = [
+      '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com',
+      '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com'
+    ];
 
     const ticket = await googleClient.verifyIdToken({
       idToken: credential,
-      audience: clientId
+      audience: allowedAudiences
     });
     const payload = ticket.getPayload();
     const { email, name, picture } = payload;
