@@ -159,7 +159,7 @@ app.get('/api/auth/google-client-id', (req, res) => {
   } catch (e) {
     console.error('Error reading google client id:', e);
   }
-  res.json({ clientId: '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com' });
+  res.json({ clientId: '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com' });
 });
 
 app.post('/api/auth/google', async (req, res) => {
@@ -170,7 +170,7 @@ app.post('/api/auth/google', async (req, res) => {
 
   try {
     const credPath = path.join(__dirname, '..', 'data', 'credentials.json');
-    let clientId = '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com';
+    let clientId = '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com';
     if (fs.existsSync(credPath)) {
       try {
         const creds = JSON.parse(fs.readFileSync(credPath, 'utf-8'));

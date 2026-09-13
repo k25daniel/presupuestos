@@ -16,7 +16,7 @@ export function LoginScreen({ onLoginSuccess }) {
     const renderGoogleBtn = () => {
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
-          client_id: '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com',
+          client_id: '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com',
           callback: async (response) => {
             if (!response.credential) return;
             setIsLoggingIn(true);
