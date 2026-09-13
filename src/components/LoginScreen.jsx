@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Wallet, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -11,7 +11,49 @@ export function LoginScreen({ onLoginSuccess }) {
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
 
-  
+  useEffect(() => {
+    let timer;
+    const renderGoogleBtn = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com',
+          callback: async (response) => {
+            if (!response.credential) return;
+            setIsLoggingIn(true);
+            setErrorMsg('');
+            try {
+              const loggedUser = await api.loginWithGoogle(response.credential);
+              onLoginSuccess(loggedUser);
+            } catch (err) {
+              setErrorMsg(err.message || 'Error al iniciar sesión con Google');
+            } finally {
+              setIsLoggingIn(false);
+            }
+          }
+        });
+
+        const container = document.getElementById('g-signin-btn-container');
+        if (container) {
+          container.innerHTML = '';
+          window.google.accounts.id.renderButton(container, {
+            theme: 'filled_black',
+            size: 'large',
+            width: '100%',
+            text: 'continue_with',
+            shape: 'pill'
+          });
+        }
+      } else {
+        timer = setTimeout(renderGoogleBtn, 300);
+      }
+    };
+
+    renderGoogleBtn();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
@@ -90,7 +132,31 @@ export function LoginScreen({ onLoginSuccess }) {
           </p>
         </div>
 
-        
+        {/* Botón de Google Sign-In */}
+        <div style={{ marginBottom: '22px' }}>
+          <div 
+            id="g-signin-btn-container" 
+            style={{ 
+              width: '100%', 
+              minHeight: '44px', 
+              display: 'flex', 
+              justifyContent: 'center' 
+            }}
+          />
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            marginTop: '20px',
+            color: 'var(--text-muted)',
+            fontSize: '0.8rem'
+          }}>
+            <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
+            <span>o con correo y PIN</span>
+            <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
+          </div>
+        </div>
+
         {/* Tabs Iniciar Sesion / Registro */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
           <button 

@@ -407,5 +407,22 @@ export const api = {
       throw new Error(err.error || 'Error al cambiar PIN');
     }
     return res.json();
+  },
+
+  async loginWithGoogle(credential) {
+    const res = await fetch(`${BASE_URL}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al autenticar con Google');
+    }
+    const data = await res.json();
+    if (data.user) {
+      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
+    }
+    return data.user;
   }
 };

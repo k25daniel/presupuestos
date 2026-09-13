@@ -8,6 +8,9 @@ import { imapService } from './imapService.js';
 import { parseVoucherContent } from './voucherParser.js';
 import { autoSyncWorker } from './autoSyncWorker.js';
 import { hashPassword, verifyPassword, needsRehash } from './security.js';
+import { OAuth2Client } from 'google-auth-library';
+
+const googleClient = new OAuth2Client();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -157,6 +160,71 @@ app.get('/api/auth/google-client-id', (req, res) => {
     console.error('Error reading google client id:', e);
   }
   res.json({ clientId: '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com' });
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  const { credential } = req.body;
+  if (!credential) {
+    return res.status(400).json({ error: 'Token de credencial de Google requerido' });
+  }
+
+  try {
+    const credPath = path.join(__dirname, '..', 'data', 'credentials.json');
+    let clientId = '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com';
+    if (fs.existsSync(credPath)) {
+      try {
+        const creds = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
+        if (creds.clientId) clientId = creds.clientId;
+      } catch (e) {}
+    }
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: clientId
+    });
+    const payload = ticket.getPayload();
+    const { email, name, picture } = payload;
+
+    if (!email) {
+      return res.status(400).json({ error: 'No se pudo obtener el correo de la cuenta de Google' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    let user = storage.getUserByEmail(cleanEmail);
+
+    if (!user) {
+      user = {
+        id: 'usr_' + Date.now().toString(36),
+        name: name || cleanEmail.split('@')[0],
+        email: cleanEmail,
+        picture: picture || null,
+        avatar: '👨‍💼',
+        role: 'user',
+        authProvider: 'google',
+        activeBudgetId: null,
+        createdAt: new Date().toISOString()
+      };
+      storage.saveUser(user);
+    } else {
+      if (picture && user.picture !== picture) {
+        user.picture = picture;
+        storage.saveUser(user);
+      }
+      if (name && !user.name) {
+        user.name = name;
+        storage.saveUser(user);
+      }
+    }
+
+    storage.setActiveSessionUserId(user.id);
+    const safeUser = { ...user };
+    delete safeUser.pin;
+    delete safeUser.password;
+    res.json({ success: true, user: safeUser });
+  } catch (err) {
+    console.error('Error validando token de Google:', err.message);
+    res.status(401).json({ error: 'Error al verificar la cuenta de Google: ' + err.message });
+  }
 });
 
 // Helper para calcular gastos reales de un presupuesto a partir de vouchers clasificados
