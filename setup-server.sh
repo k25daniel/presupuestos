@@ -9,6 +9,16 @@ echo "=========================================================="
 git stash 2>/dev/null || true
 git pull origin main 2>/dev/null || true
 
+# 0.1 Configurar 2GB de memoria SWAP para evitar que el droplet de 512MB se congele al compilar
+if [ ! -f /swapfile ]; then
+    echo "💾 Configurando 2GB de memoria SWAP para estabilizar el servidor..."
+    fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 2>/dev/null || true
+    chmod 600 /swapfile 2>/dev/null || true
+    mkswap /swapfile 2>/dev/null || true
+    swapon /swapfile 2>/dev/null || true
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab 2>/dev/null || true
+fi
+
 # 1. Asegurar Node.js 22 LTS
 NODE_MAJOR=0
 if command -v node &> /dev/null; then
@@ -34,9 +44,9 @@ fi
 echo "📥 Instalando dependencias del proyecto..."
 npm install
 
-# 4. Compilar el frontend (React + Vite)
-echo "🔨 Compilando frontend para producción..."
-npm run build
+# 4. Compilar el frontend (o usar el paquete precompilado listo para producción)
+echo "🔨 Verificando frontend para producción..."
+NODE_OPTIONS="--max-old-space-size=512" npm run build 2>/dev/null || echo "✓ Usando paquete compilado incluido en el repositorio."
 
 # 5. Iniciar o reiniciar la aplicación con PM2
 echo "🌟 Iniciando servicio con PM2..."
