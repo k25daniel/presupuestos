@@ -10,6 +10,7 @@ import { ConnectSourcesModal } from './components/ConnectSourcesModal';
 import { CreateBudgetModal } from './components/CreateBudgetModal';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { LoginScreen } from './components/LoginScreen';
+import { ChangePinModal } from './components/ChangePinModal';
 import { Loader2 } from 'lucide-react';
 
 export function App() {
@@ -42,6 +43,7 @@ export function App() {
   const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
+  const [showChangePinModal, setShowChangePinModal] = useState(false);
 
   // Carga de datos
   const loadData = useCallback(async () => {
@@ -317,6 +319,7 @@ export function App() {
         onOpenConnectSources={() => setShowConnectSourcesModal(true)}
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
         currentUser={currentUser}
+        onOpenChangePin={() => setShowChangePinModal(true)}
         onLogout={handleLogout}
         onSwitchUser={handleSwitchUser}
       />
@@ -469,6 +472,11 @@ export function App() {
           onClose={() => setShowAddExpenseModal(false)}
           onAddManualExpense={handleAddManualExpense}
         />
+      )}
+
+      {/* MODAL CAMBIAR PIN */}
+      {showChangePinModal && (
+        <ChangePinModal onClose={() => setShowChangePinModal(false)} />
       )}
     </div>
   );

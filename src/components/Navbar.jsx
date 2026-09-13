@@ -20,6 +20,7 @@ import {
   Hammer,
   Gift,
   LogOut,
+  Lock,
   Users,
   Shield
 } from 'lucide-react';
@@ -52,6 +53,7 @@ export function Navbar({
   onOpenRules,
   onOpenConnectSources,
   onOpenAddExpense,
+  onOpenChangePin,
   currentUser,
   onLogout,
   onSwitchUser
@@ -370,6 +372,26 @@ export function Navbar({
                 </span>
               </div>
             </div>
+
+            
+            {/* Botón Cambiar PIN */}
+            <button
+              className="btn btn-secondary"
+              onClick={onOpenChangePin}
+              title="Cambiar PIN/Contraseña"
+              style={{
+                color: 'var(--text-secondary)',
+                padding: '8px 14px',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <Lock size={15} />
+              <span>Cambiar PIN</span>
+            </button>
 
             {/* Botón Visible y Destacado de Cerrar Sesión */}
             <button
