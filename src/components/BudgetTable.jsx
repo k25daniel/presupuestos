@@ -54,6 +54,8 @@ export function BudgetTable({
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState('Folder');
 
+  const [selectedItemForVouchers, setSelectedItemForVouchers] = useState(null);
+
   const currencySymbol = budget?.currency === 'USD' ? '$' : '₡';
 
   const formatMoney = (val) => {
@@ -212,7 +214,12 @@ export function BudgetTable({
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span>{item.name}</span>
                           {item.voucherCount > 0 && (
-                            <span className="voucher-tag" title="Comprobantes asociados a esta partida">
+                            <span 
+                              className="voucher-tag" 
+                              title="Ver detalles de gastos"
+                              onClick={() => setSelectedItemForVouchers(item)}
+                              style={{ cursor: 'pointer' }}
+                            >
                               {item.voucherCount} gasto{item.voucherCount > 1 ? 's' : ''}
                             </span>
                           )}
@@ -403,6 +410,57 @@ export function BudgetTable({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal para Detalles de Gastos (Vouchers) */}
+      {selectedItemForVouchers && (
+        <div className="modal-overlay" onClick={() => setSelectedItemForVouchers(null)}>
+          <div className="modal-content" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">
+                <ShoppingBag size={20} style={{ color: 'var(--accent-indigo)' }} />
+                Gastos en "{selectedItemForVouchers.name}"
+              </h3>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+              {!selectedItemForVouchers.vouchers || selectedItemForVouchers.vouchers.length === 0 ? (
+                <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                  No hay gastos registrados en esta partida.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {selectedItemForVouchers.vouchers.map(v => (
+                    <div key={v.id} className="glass-panel" style={{ padding: '12px', border: '1px solid var(--border-highlight)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{v.merchant}</div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            {new Date(v.date).toLocaleString('es-CR')}
+                          </div>
+                        </div>
+                        <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+                          {v.currency === 'USD' ? '$' : '₡'} {v.amount.toLocaleString('es-CR')}
+                        </div>
+                      </div>
+                      <div style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', gap: '12px' }}>
+                        <span><strong>Banco:</strong> {v.bank}</span>
+                        <span><strong>Ref:</strong> {v.reference}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button 
+                type="button" 
+                className="btn btn-primary"
+                onClick={() => setSelectedItemForVouchers(null)}
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

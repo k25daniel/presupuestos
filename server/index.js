@@ -43,6 +43,32 @@ app.post('/api/auth/login', (req, res) => {
 
   if (!email) {
     return res.status(400).json({ error: 'Debes ingresar tu correo de Gmail' });
+
+app.post('/api/auth/register', (req, res) => {
+  const { email, pin, name } = req.body;
+  if (!email || !pin) {
+    return res.status(400).json({ error: 'Correo y PIN son requeridos' });
+  }
+  const cleanEmail = email.toLowerCase().trim();
+  let user = storage.getUserByEmail(cleanEmail);
+  if (user) {
+    return res.status(400).json({ error: 'El correo ya está registrado' });
+  }
+  
+  user = {
+    id: 'usr_' + Date.now().toString(36),
+    name: name || email.split('@')[0],
+    email: cleanEmail,
+    pin: pin.toString().trim(),
+    role: 'user',
+    activeBudgetId: null
+  };
+  storage.saveUser(user);
+  
+  storage.setActiveSessionUserId(user.id);
+  res.json({ success: true, user });
+});
+
   }
 
   const cleanEmail = email.toLowerCase().trim();
@@ -111,9 +137,9 @@ app.get('/api/auth/google-client-id', (req, res) => {
 });
 
 // Helper para calcular gastos reales de un presupuesto a partir de vouchers clasificados
-function computeEnrichedBudget(budget) {
+function computeEnrichedBudget(budget, userId) {
   if (!budget) return null;
-  const allVouchers = storage.getVouchers();
+  const allVouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === userId);
   const settings = storage.getSettings();
   const exchangeRate = settings.exchangeRate || 515;
 
@@ -193,9 +219,9 @@ function computeEnrichedBudget(budget) {
 app.get('/api/budgets', (req, res) => {
   try {
     const { month } = req.query;
-    const rawBudgets = storage.getBudgetsByMonth(month);
-    const enriched = rawBudgets.map(b => computeEnrichedBudget(b));
-    const activeId = storage.getActiveBudgetId();
+    const rawBudgets = storage.getBudgetsByMonth(month, req.user?.id);
+    const enriched = rawBudgets.map(b => computeEnrichedBudget(b, req.user?.id));
+    const activeId = storage.getActiveBudgetId(req.user?.id);
     res.json({
       activeBudgetId: activeId,
       budgets: enriched
@@ -210,9 +236,9 @@ app.post('/api/budgets/active', (req, res) => {
   try {
     const { budgetId } = req.body;
     if (budgetId) {
-      storage.setActiveBudgetId(budgetId);
+      storage.setActiveBudgetId(req.user?.id, budgetId);
     }
-    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId() });
+    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user?.id) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -223,8 +249,8 @@ app.get('/api/budgets/:id', (req, res) => {
   try {
     const raw = storage.getBudgetById(req.params.id);
     if (!raw) return res.status(404).json({ error: 'Presupuesto no encontrado' });
-    storage.setActiveBudgetId(raw.id);
-    res.json(computeEnrichedBudget(raw));
+    storage.setActiveBudgetId(req.user?.id, raw.id);
+    res.json(computeEnrichedBudget(raw, req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -233,8 +259,8 @@ app.get('/api/budgets/:id', (req, res) => {
 // Crear nuevo presupuesto (Cualquier nombre, moneda y plantilla)
 app.post('/api/budgets', (req, res) => {
   try {
-    const created = storage.createBudget(req.body);
-    res.json(computeEnrichedBudget(created));
+    const created = storage.createBudget({ ...req.body, userId: req.user?.id });
+    res.json(computeEnrichedBudget(created, req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -244,7 +270,7 @@ app.post('/api/budgets', (req, res) => {
 app.put('/api/budgets/:id', (req, res) => {
   try {
     const updated = storage.updateBudget(req.params.id, req.body);
-    res.json(computeEnrichedBudget(updated));
+    res.json(computeEnrichedBudget(updated, req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -253,8 +279,8 @@ app.put('/api/budgets/:id', (req, res) => {
 // Eliminar presupuesto
 app.delete('/api/budgets/:id', (req, res) => {
   try {
-    storage.deleteBudget(req.params.id);
-    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId() });
+    storage.deleteBudget(req.params.id, req.user?.id);
+    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user?.id) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -264,8 +290,8 @@ app.delete('/api/budgets/:id', (req, res) => {
 app.post('/api/budgets/:id/clone', (req, res) => {
   try {
     const { targetMonth, newName } = req.body;
-    const cloned = storage.cloneBudget(req.params.id, targetMonth, newName);
-    res.json(computeEnrichedBudget(cloned));
+    const cloned = storage.cloneBudget(req.params.id, targetMonth, newName, req.user?.id);
+    res.json(computeEnrichedBudget(cloned, req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -276,7 +302,7 @@ app.post('/api/budgets/:id/category', (req, res) => {
   try {
     const { name, icon } = req.body;
     storage.addCategory(req.params.id, name, icon);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id)));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -285,7 +311,7 @@ app.post('/api/budgets/:id/category', (req, res) => {
 app.delete('/api/budgets/:id/category/:catId', (req, res) => {
   try {
     storage.deleteCategory(req.params.id, req.params.catId);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id)));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -299,7 +325,7 @@ app.post('/api/budgets/:id/item', (req, res) => {
     } else {
       storage.addBudgetItem(req.params.id, categoryId, name, budgeted);
     }
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id)));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -308,7 +334,7 @@ app.post('/api/budgets/:id/item', (req, res) => {
 app.delete('/api/budgets/:id/category/:catId/item/:itemId', (req, res) => {
   try {
     storage.deleteBudgetItem(req.params.id, req.params.catId, req.params.itemId);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id)));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -317,7 +343,7 @@ app.delete('/api/budgets/:id/category/:catId/item/:itemId', (req, res) => {
 app.post('/api/budgets/:id/income', (req, res) => {
   try {
     storage.updateIncome(req.params.id, req.body.amount);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id)));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -328,7 +354,7 @@ app.post('/api/budgets/:id/income', (req, res) => {
 app.get('/api/vouchers', (req, res) => {
   try {
     const { status, budgetId, month } = req.query;
-    let vouchers = storage.getVouchers();
+    let vouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === req.user?.id);
     if (status && status !== 'all') {
       vouchers = vouchers.filter(v => v.status === status);
     }
@@ -407,9 +433,8 @@ app.post('/api/vouchers/manual', (req, res) => {
       rawSubject: subject || 'Registro Manual',
       rawSnippet: text ? text.slice(0, 200) : 'Ingresado manualmente',
       status: 'pending',
-      suggestedBudgetId: targetBudgetId || storage.getActiveBudgetId()
-    });
-
+      suggestedBudgetId: targetBudgetId || storage.getActiveBudgetId(req.user?.id)
+    }, req.user?.id);
     res.json(voucher);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -420,7 +445,7 @@ app.post('/api/vouchers/manual', (req, res) => {
 app.post('/api/vouchers/demo-seed', (req, res) => {
   try {
     const today = new Date();
-    const activeBudgetId = storage.getActiveBudgetId();
+    const activeBudgetId = storage.getActiveBudgetId(req.user?.id);
     const demoItems = [
       {
         merchant: 'AUTOMERCADO ESCAZU',
@@ -479,7 +504,7 @@ app.post('/api/vouchers/demo-seed', (req, res) => {
       const v = storage.addVoucher({
         ...item,
         suggestedBudgetId: item.currency === 'USD' ? 'bgt_viaje_cancun' : activeBudgetId
-      });
+      }, req.user?.id);
       if (v) added.push(v);
     }
 
@@ -519,7 +544,7 @@ app.post('/api/webhook/apple-pay', (req, res) => {
       rawSubject: 'Apple Pay Transacción Instantánea',
       rawSnippet: `Pago registrado vía Apple Pay en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
       status: 'pending'
-    });
+    }, 'usr_kevin');
 
     res.json({
       success: true,

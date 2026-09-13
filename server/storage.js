@@ -203,15 +203,21 @@ export const storage = {
     writeJSON(SETTINGS_FILE, settings);
   },
 
-  getActiveBudgetId() {
+  getActiveBudgetId(userId) {
+    if (!userId) return null;
+    const user = this.getUserById(userId);
+    if (user && user.activeBudgetId) return user.activeBudgetId;
     const settings = this.getSettings();
     return settings.activeBudgetId || 'bgt_hogar_actual';
   },
 
-  setActiveBudgetId(budgetId) {
-    const settings = this.getSettings();
-    settings.activeBudgetId = budgetId;
-    this.saveSettings(settings);
+  setActiveBudgetId(userId, budgetId) {
+    if (!userId) return;
+    const user = this.getUserById(userId);
+    if (user) {
+      user.activeBudgetId = budgetId;
+      this.saveUser(user);
+    }
   },
 
   // ---------------- FILTROS DE CORREO Y AUTOSYNC ----------------
@@ -302,10 +308,14 @@ export const storage = {
     writeJSON(BUDGETS_FILE, budgets);
   },
 
-  getBudgetsByMonth(monthStr) {
+  getBudgetsByMonth(monthStr, userId) {
     const budgets = this.getAllBudgets();
-    if (!monthStr) return budgets;
-    return budgets.filter(b => b.month === monthStr || b.month === 'none');
+    let filtered = budgets;
+    if (userId) {
+      filtered = filtered.filter(b => (b.userId || 'usr_kevin') === userId);
+    }
+    if (!monthStr) return filtered;
+    return filtered.filter(b => b.month === monthStr || b.month === 'none');
   },
 
   getBudgetById(id) {
@@ -313,7 +323,7 @@ export const storage = {
     return budgets.find(b => b.id === id) || budgets[0];
   },
 
-  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'hogar' }) {
+  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'hogar', userId }) {
     const budgets = this.getAllBudgets();
     const templateCats = TEMPLATES[template] ? JSON.parse(JSON.stringify(TEMPLATES[template])) : [];
 
@@ -325,12 +335,13 @@ export const storage = {
       icon: icon || 'Folder',
       incomeEstimate: Number(incomeEstimate) || 0,
       createdAt: new Date().toISOString(),
-      categories: templateCats
+      categories: templateCats,
+      userId: userId || 'usr_kevin'
     };
 
     budgets.push(newBudget);
     this.saveBudgets(budgets);
-    this.setActiveBudgetId(newBudget.id);
+    if (userId) this.setActiveBudgetId(userId, newBudget.id);
     return newBudget;
   },
 
@@ -349,18 +360,22 @@ export const storage = {
     return null;
   },
 
-  deleteBudget(budgetId) {
+  deleteBudget(budgetId, userId) {
     let budgets = this.getAllBudgets();
-    if (budgets.length <= 1) {
+    const userBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === userId);
+    if (userBudgets.length <= 1) {
       throw new Error('Debes mantener al menos un presupuesto activo.');
     }
     budgets = budgets.filter(b => b.id !== budgetId);
     this.saveBudgets(budgets);
-    this.setActiveBudgetId(budgets[0].id);
+    const remainingUserBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === userId);
+    if (remainingUserBudgets.length > 0 && userId) {
+      this.setActiveBudgetId(userId, remainingUserBudgets[0].id);
+    }
     return true;
   },
 
-  cloneBudget(sourceBudgetId, targetMonth, newName) {
+  cloneBudget(sourceBudgetId, targetMonth, newName, userId) {
     const budgets = this.getAllBudgets();
     const source = budgets.find(b => b.id === sourceBudgetId);
     if (!source) throw new Error('Presupuesto origen no encontrado');
@@ -370,10 +385,11 @@ export const storage = {
     cloned.name = newName || `${source.name} (${targetMonth})`;
     cloned.month = targetMonth;
     cloned.createdAt = new Date().toISOString();
+    cloned.userId = userId || 'usr_kevin';
 
     budgets.push(cloned);
     this.saveBudgets(budgets);
-    this.setActiveBudgetId(cloned.id);
+    if (userId) this.setActiveBudgetId(userId, cloned.id);
     return cloned;
   },
 
@@ -474,7 +490,7 @@ export const storage = {
     writeJSON(VOUCHERS_FILE, vouchers);
   },
 
-  addVoucher(voucher) {
+  addVoucher(voucher, userId) {
     const vouchers = this.getVouchers();
     // Evitar duplicados por id o referencia
     const existing = vouchers.find(v => 
@@ -497,14 +513,15 @@ export const storage = {
       status: voucher.status || 'pending',
       rawSubject: voucher.rawSubject || '',
       rawSnippet: voucher.rawSnippet || '',
-      suggestedBudgetId: matchedRule ? matchedRule.budgetId : this.getActiveBudgetId(),
+      suggestedBudgetId: matchedRule ? matchedRule.budgetId : this.getActiveBudgetId(userId),
       suggestedCategoryId: matchedRule ? matchedRule.categoryId : null,
       suggestedCategoryName: matchedRule ? matchedRule.categoryName : null,
       suggestedItemId: matchedRule ? matchedRule.itemId : null,
       budgetId: voucher.budgetId || null,
       categoryId: voucher.categoryId || null,
       itemId: voucher.itemId || null,
-      month: voucher.month || (voucher.date ? voucher.date.substring(0, 7) : new Date().toISOString().substring(0, 7))
+      month: voucher.month || (voucher.date ? voucher.date.substring(0, 7) : new Date().toISOString().substring(0, 7)),
+      userId: userId || 'usr_kevin'
     };
 
     vouchers.unshift(newVoucher);

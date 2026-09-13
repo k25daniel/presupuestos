@@ -8,15 +8,18 @@ export function LoginScreen({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [mode, setMode] = useState('login');
+  const [name, setName] = useState('');
 
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
-      setErrorMsg('Por favor ingresa tu correo de Gmail');
+      setErrorMsg('Por favor ingresa tu correo');
       return;
     }
     if (!pin.trim()) {
-      setErrorMsg('Por favor ingresa tu PIN o contraseña de acceso');
+      setErrorMsg('Por favor ingresa tu PIN');
       return;
     }
 
@@ -24,13 +27,15 @@ export function LoginScreen({ onLoginSuccess }) {
     setErrorMsg('');
 
     try {
-      const loggedUser = await api.login({
-        email: email.trim(),
-        pin: pin.trim()
-      });
+      let loggedUser;
+      if (mode === 'login') {
+        loggedUser = await api.login({ email: email.trim(), pin: pin.trim() });
+      } else {
+        loggedUser = await api.register({ name: name.trim(), email: email.trim(), pin: pin.trim() });
+      }
       onLoginSuccess(loggedUser);
     } catch (err) {
-      setErrorMsg(err.message || 'Credenciales incorrectas');
+      setErrorMsg(err.message || 'Error en autenticación');
     } finally {
       setIsLoggingIn(false);
     }
@@ -85,7 +90,37 @@ export function LoginScreen({ onLoginSuccess }) {
           </p>
         </div>
 
+        
+        {/* Tabs Iniciar Sesion / Registro */}
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
+          <button 
+            type="button"
+            style={{
+              flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
+              background: mode === 'login' ? 'var(--accent-emerald)' : 'rgba(255,255,255,0.05)',
+              color: mode === 'login' ? 'white' : 'var(--text-secondary)',
+              fontWeight: 600, cursor: 'pointer'
+            }}
+            onClick={() => { setMode('login'); setErrorMsg(''); }}
+          >
+            Iniciar Sesión
+          </button>
+          <button 
+            type="button"
+            style={{
+              flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
+              background: mode === 'register' ? 'var(--accent-emerald)' : 'rgba(255,255,255,0.05)',
+              color: mode === 'register' ? 'white' : 'var(--text-secondary)',
+              fontWeight: 600, cursor: 'pointer'
+            }}
+            onClick={() => { setMode('register'); setErrorMsg(''); }}
+          >
+            Crear Cuenta
+          </button>
+        </div>
+
         {/* Mensaje de Error */}
+
         {errorMsg && (
           <div style={{
             display: 'flex',
@@ -106,6 +141,15 @@ export function LoginScreen({ onLoginSuccess }) {
 
         {/* Formulario de Login Seguro */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          
+          {/* Nombre (solo en registro) */}
+          {mode === 'register' && (
+            <div>
+              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Nombre</label>
+              <input type="text" className="input-field" placeholder="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} required style={{ width: '100%', height: '46px', paddingLeft: '14px' }} />
+            </div>
+          )}
+
           {/* Correo */}
           <div>
             <label style={{
@@ -220,7 +264,7 @@ export function LoginScreen({ onLoginSuccess }) {
               gap: '10px'
             }}
           >
-            <span>{isLoggingIn ? 'Verificando credenciales...' : 'Iniciar Sesión'}</span>
+            <span>{isLoggingIn ? 'Verificando...' : (mode === 'login' ? 'Iniciar Sesión' : 'Crear mi cuenta')}</span>
             {!isLoggingIn && <ArrowRight size={18} />}
           </button>
         </form>

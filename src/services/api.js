@@ -334,6 +334,23 @@ export const api = {
     }
   },
 
+  async register(payload) {
+    const res = await fetch(`${BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al crear cuenta');
+    }
+    const data = await res.json();
+    if (data.user) {
+      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
+    }
+    return data.user;
+  },
+
   async login(payload) {
     const res = await fetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
