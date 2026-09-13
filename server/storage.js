@@ -144,36 +144,8 @@ export const TEMPLATES = {
   ]
 };
 
-// Presupuestos iniciales de muestra
-export const DEFAULT_BUDGETS = [
-  {
-    id: 'bgt_hogar_actual',
-    name: 'Presupuesto Hogar',
-    month: new Date().toISOString().substring(0, 7),
-    currency: 'CRC',
-    icon: 'Home',
-    incomeEstimate: 1400000,
-    categories: JSON.parse(JSON.stringify(TEMPLATES.hogar))
-  },
-  {
-    id: 'bgt_viaje_cancun',
-    name: 'Viaje a Cancún',
-    month: new Date().toISOString().substring(0, 7),
-    currency: 'USD',
-    icon: 'Plane',
-    incomeEstimate: 3260,
-    categories: JSON.parse(JSON.stringify(TEMPLATES.viaje))
-  },
-  {
-    id: 'bgt_personal_kevin',
-    name: 'Gastos Personales',
-    month: new Date().toISOString().substring(0, 7),
-    currency: 'CRC',
-    icon: 'User',
-    incomeEstimate: 350000,
-    categories: JSON.parse(JSON.stringify(TEMPLATES.personal))
-  }
-];
+// Presupuestos iniciales: completamente en blanco por defecto (0 presupuestos precargados)
+export const DEFAULT_BUDGETS = [];
 
 export const storage = {
   async init() {
@@ -188,10 +160,10 @@ export const storage = {
       await firestoreSync.init(localData);
       const cloud = await firestoreSync.fetchAll();
       if (cloud) {
-        if (cloud.users?.length) writeJSON(USERS_FILE, cloud.users);
-        if (cloud.budgets?.length) writeJSON(BUDGETS_FILE, cloud.budgets);
-        if (cloud.vouchers?.length) writeJSON(VOUCHERS_FILE, cloud.vouchers);
-        if (cloud.rules?.length) writeJSON(RULES_FILE, cloud.rules);
+        if (Array.isArray(cloud.users)) writeJSON(USERS_FILE, cloud.users);
+        if (Array.isArray(cloud.budgets)) writeJSON(BUDGETS_FILE, cloud.budgets);
+        if (Array.isArray(cloud.vouchers)) writeJSON(VOUCHERS_FILE, cloud.vouchers);
+        if (Array.isArray(cloud.rules)) writeJSON(RULES_FILE, cloud.rules);
         if (cloud.settings) writeJSON(SETTINGS_FILE, cloud.settings);
         console.log('✓ Memoria sincronizada con Firebase Cloud Firestore.');
       }
@@ -322,10 +294,10 @@ export const storage = {
 
   // ---------------- GESTIÓN DINÁMICA DE PRESUPUESTOS ----------------
   getAllBudgets() {
-    const data = readJSON(BUDGETS_FILE, DEFAULT_BUDGETS);
+    const data = readJSON(BUDGETS_FILE, []);
     if (!Array.isArray(data)) {
-      writeJSON(BUDGETS_FILE, DEFAULT_BUDGETS);
-      return DEFAULT_BUDGETS;
+      writeJSON(BUDGETS_FILE, []);
+      return [];
     }
     return data;
   },
@@ -399,16 +371,14 @@ export const storage = {
     if (userId && (target.userId || 'usr_kevin') !== userId) {
       throw new Error('No tienes autorización para eliminar este presupuesto.');
     }
-    const userBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === (userId || target.userId));
-    if (userBudgets.length <= 1) {
-      throw new Error('Debes mantener al menos un presupuesto activo.');
-    }
     budgets = budgets.filter(b => b.id !== budgetId);
     this.saveBudgets(budgets);
     firestoreSync.deleteBudget(budgetId);
     const remainingUserBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === (userId || target.userId));
     if (remainingUserBudgets.length > 0 && userId) {
       this.setActiveBudgetId(userId, remainingUserBudgets[0].id);
+    } else if (userId) {
+      this.setActiveBudgetId(userId, null);
     }
     return true;
   },

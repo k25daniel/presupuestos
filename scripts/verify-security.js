@@ -96,8 +96,6 @@ assert(deleteFailed, 'Bob NO puede eliminar el presupuesto de Alice');
 
 // Limpieza del presupuesto de prueba
 try {
-  // Para poder borrarlo, agregamos otro temporal para que userA mantenga al menos 1
-  storage.createBudget({ name: 'Presupuesto 2', month: '2026-09', userId: userA });
   storage.deleteBudget(budgetA.id, userA);
 } catch (e) {}
 

@@ -398,23 +398,59 @@ export function App() {
         </div>
       )}
 
-      {/* Tarjetas KPI de Resumen del Presupuesto Activo */}
-      <BudgetSummaryCards
-        budget={activeBudget}
-        onUpdateIncome={handleUpdateIncome}
-      />
+      {/* Contenido Principal: Tarjetas y Tabla si hay presupuestos, o pantalla de bienvenida si está vacío */}
+      {budgets.length === 0 ? (
+        <div className="glass-panel" style={{ textAlign: 'center', padding: '60px 24px', margin: '24px 0', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
+          <div style={{
+            width: '64px',
+            height: '64px',
+            borderRadius: '20px',
+            background: 'rgba(16, 185, 129, 0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--accent-emerald)',
+            margin: '0 auto 16px auto'
+          }}>
+            <Wallet size={32} />
+          </div>
+          <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
+            No tienes ningún presupuesto activo
+          </h3>
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
+            Empieza completamente en blanco creando tu presupuesto familiar o personal para este mes.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setShowCreateBudgetModal(true)}
+            style={{ padding: '12px 24px', fontSize: '0.95rem', gap: '8px' }}
+          >
+            <Plus size={18} />
+            <span>Crear Mi Primer Presupuesto</span>
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Tarjetas KPI de Resumen del Presupuesto Activo */}
+          <BudgetSummaryCards
+            budget={activeBudget}
+            onUpdateIncome={handleUpdateIncome}
+          />
 
-      {/* Tabla de Categorías y Partidas del Presupuesto Activo */}
-      <BudgetTable
-        budget={activeBudget}
-        currentMonth={currentMonth}
-        onUpdateItem={handleUpdateItem}
-        onDeleteItem={handleDeleteItem}
-        onAddItem={handleAddItem}
-        onAddCategory={handleAddCategory}
-        onDeleteCategory={handleDeleteCategory}
-        onCloneBudget={handleCloneBudget}
-      />
+          {/* Tabla de Categorías y Partidas del Presupuesto Activo */}
+          <BudgetTable
+            budget={activeBudget}
+            currentMonth={currentMonth}
+            onUpdateItem={handleUpdateItem}
+            onDeleteItem={handleDeleteItem}
+            onAddItem={handleAddItem}
+            onAddCategory={handleAddCategory}
+            onDeleteCategory={handleDeleteCategory}
+            onCloneBudget={handleCloneBudget}
+          />
+        </>
+      )}
 
       {/* MODAL CREAR NUEVO PRESUPUESTO */}
       {showCreateBudgetModal && (
