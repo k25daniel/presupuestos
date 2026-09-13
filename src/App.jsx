@@ -74,17 +74,23 @@ export function App() {
         const user = await api.getCurrentUser();
         if (user) {
           setCurrentUser(user);
-          localStorage.setItem('budget_app_user', JSON.stringify(user));
-        } else if (!localStorage.getItem('budget_app_user')) {
+        } else {
           setCurrentUser(null);
         }
       } catch (err) {
         console.warn('Error verificando usuario activo:', err);
+        setCurrentUser(null);
       } finally {
         setAuthChecking(false);
       }
     }
     checkAuth();
+
+    const handleExpired = () => {
+      setCurrentUser(null);
+    };
+    window.addEventListener('auth:expired', handleExpired);
+    return () => window.removeEventListener('auth:expired', handleExpired);
   }, []);
 
   useEffect(() => {

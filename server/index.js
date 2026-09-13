@@ -7,7 +7,8 @@ import { storage } from './storage.js';
 import { imapService } from './imapService.js';
 import { parseVoucherContent } from './voucherParser.js';
 import { autoSyncWorker } from './autoSyncWorker.js';
-import { hashPassword, verifyPassword, needsRehash } from './security.js';
+import { hashPassword, verifyPassword, needsRehash, generateSessionToken, createRateLimiter } from './security.js';
+import { authenticate, requireAuth } from './auth.js';
 import { OAuth2Client } from 'google-auth-library';
 
 const googleClient = new OAuth2Client();
@@ -19,33 +20,60 @@ const distPath = path.join(__dirname, '..', 'dist');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
-app.use(express.json());
-
-// Middleware de sesión/usuario
+// 1. Cabeceras HTTP de Seguridad Estricta (OWASP Top 10 - A05)
 app.use((req, res, next) => {
-  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
-  req.user = storage.getUserById(userId) || storage.getUserById('usr_kevin');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
 
-// ---------------- AUTH & USUARIOS GMAIL ----------------
-app.get('/api/auth/me', (req, res) => {
-  const userId = req.headers['x-user-id'];
-  if (!userId) {
-    return res.status(401).json({ error: 'No autenticado' });
-  }
-  const user = storage.getUserById(userId);
-  if (!user) {
-    return res.status(401).json({ error: 'No autenticado' });
-  }
-  const safeUser = { ...user };
-  delete safeUser.pin;
-  delete safeUser.password;
-  res.json({ user: safeUser });
+// 2. Control Estricto de Orígenes Cruzados (CORS)
+const allowedOrigins = [
+  'https://presupuestos.pasmed-ia.com',
+  'http://localhost:3001',
+  'http://localhost:5173',
+  'http://127.0.0.1:3001',
+  'http://127.0.0.1:5173'
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Bloqueado por política de CORS de origen no autorizado'));
+  },
+  credentials: true
+}));
+
+app.use(express.json({ limit: '2mb' }));
+
+// 3. Rate Limiters Defensivos contra Ataques de Fuerza Bruta (OWASP API4:2023)
+const loginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 10,
+  message: 'Demasiados intentos de acceso fallidos. Por seguridad, espera 15 minutos.'
 });
 
-app.post('/api/auth/register', (req, res) => {
+const registerLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000, // 1 hora
+  max: 15,
+  message: 'Límite de creación de cuentas excedido. Intenta más tarde.'
+});
+
+// 4. Middleware de Autenticación Criptográfica Global (Zero Trust)
+app.use(authenticate);
+
+// ---------------- AUTH & USUARIOS ----------------
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.post('/api/auth/register', registerLimiter, (req, res) => {
   const { email, pin, name } = req.body;
   if (!email || !pin) {
     return res.status(400).json({ error: 'Correo y PIN son requeridos' });
@@ -58,7 +86,7 @@ app.post('/api/auth/register', (req, res) => {
   
   user = {
     id: 'usr_' + Date.now().toString(36),
-    name: name || email.split('@')[0],
+    name: name ? name.trim() : cleanEmail.split('@')[0],
     email: cleanEmail,
     pin: hashPassword(pin),
     role: 'user',
@@ -67,14 +95,15 @@ app.post('/api/auth/register', (req, res) => {
   };
   storage.saveUser(user);
   
-  storage.setActiveSessionUserId(user.id);
   const safeUser = { ...user };
   delete safeUser.pin;
   delete safeUser.password;
-  res.json({ success: true, user: safeUser });
+
+  const token = generateSessionToken(safeUser);
+  res.json({ success: true, user: safeUser, token });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', loginLimiter, (req, res) => {
   const { email, pin, password } = req.body;
 
   if (!email) {
@@ -87,7 +116,7 @@ app.post('/api/auth/login', (req, res) => {
   const user = storage.getUserByEmail(cleanEmail);
 
   if (!user) {
-    return res.status(401).json({ error: 'Usuario no autorizado. Solo miembros autorizados de la familia pueden acceder.' });
+    return res.status(401).json({ error: 'Credenciales inválidas o usuario no registrado.' });
   }
 
   // Validar PIN o Contraseña con hashing seguro y comparación timing-safe
@@ -104,15 +133,16 @@ app.post('/api/auth/login', (req, res) => {
     storage.saveUser(user);
   }
 
-  storage.setActiveSessionUserId(user.id);
   const safeUser = { ...user };
   delete safeUser.pin;
   delete safeUser.password;
-  return res.json({ success: true, user: safeUser });
+
+  const token = generateSessionToken(safeUser);
+  return res.json({ success: true, user: safeUser, token });
 });
 
-app.post('/api/auth/change-pin', (req, res) => {
-  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
+app.post('/api/auth/change-pin', requireAuth, (req, res) => {
+  const userId = req.user.id;
   const { currentPin, newPin } = req.body;
 
   if (!newPin || newPin.length < 4) {
@@ -141,7 +171,7 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ success: true, message: 'Sesión cerrada correctamente' });
 });
 
-app.get('/api/auth/family-members', (req, res) => {
+app.get('/api/auth/family-members', requireAuth, (req, res) => {
   const users = storage.getUsers().map(u => {
     const { pin, password, ...safe } = u;
     return safe;
@@ -154,7 +184,7 @@ app.get('/api/auth/google-client-id', (req, res) => {
     const credPath = path.join(__dirname, '..', 'data', 'credentials.json');
     if (fs.existsSync(credPath)) {
       const creds = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
-      return res.json({ clientId: creds.clientId || '' });
+      if (creds.clientId) return res.json({ clientId: creds.clientId });
     }
   } catch (e) {
     console.error('Error reading google client id:', e);
@@ -212,11 +242,12 @@ app.post('/api/auth/google', async (req, res) => {
       }
     }
 
-    storage.setActiveSessionUserId(user.id);
     const safeUser = { ...user };
     delete safeUser.pin;
     delete safeUser.password;
-    res.json({ success: true, user: safeUser });
+
+    const token = generateSessionToken(safeUser);
+    res.json({ success: true, user: safeUser, token });
   } catch (err) {
     console.error('Error validando token de Google:', err.message);
     res.status(401).json({ error: 'Error al verificar la cuenta de Google: ' + err.message });
@@ -228,87 +259,100 @@ function computeEnrichedBudget(budget, userId) {
   if (!budget) return null;
   const allVouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === userId);
   const settings = storage.getSettings();
-  const exchangeRate = settings.exchangeRate || 515;
-
-  // Filtrar solo los vouchers asignados a este presupuesto específico
-  const budgetVouchers = allVouchers.filter(v => v.status === 'classified' && v.budgetId === budget.id);
-
-  let totalBudgetSpent = 0;
 
   const enrichedCategories = (budget.categories || []).map(cat => {
+    let catBudgeted = 0;
     let catSpent = 0;
 
     const enrichedItems = (cat.items || []).map(item => {
-      const itemVouchers = budgetVouchers.filter(v => v.categoryId === cat.id && v.itemId === item.id);
-      
+      const bAmount = Number(item.budgeted) || 0;
+      catBudgeted += bAmount;
+
+      const itemVouchers = allVouchers.filter(v => 
+        v.budgetId === budget.id && 
+        v.categoryId === cat.id && 
+        v.itemId === item.id &&
+        v.status === 'classified'
+      );
+
       const itemSpent = itemVouchers.reduce((acc, v) => {
-        let val = v.amount;
-        // Si el voucher está en otra moneda diferente a la del presupuesto, convertir
-        if (v.currency === 'USD' && budget.currency === 'CRC') {
-          val = val * exchangeRate;
-        } else if (v.currency === 'CRC' && budget.currency === 'USD') {
-          val = val / exchangeRate;
+        let amountInBudgetCurr = Number(v.amount) || 0;
+        if (v.currency !== budget.currency) {
+          const rate = settings.exchangeRateUsdCrc || 515;
+          if (budget.currency === 'CRC' && v.currency === 'USD') {
+            amountInBudgetCurr = amountInBudgetCurr * rate;
+          } else if (budget.currency === 'USD' && v.currency === 'CRC') {
+            amountInBudgetCurr = amountInBudgetCurr / rate;
+          }
         }
-        return acc + val;
+        return acc + amountInBudgetCurr;
       }, 0);
 
       catSpent += itemSpent;
+
       return {
         ...item,
-        spent: Math.round(itemSpent * 100) / 100,
-        remaining: Math.round((item.budgeted - itemSpent) * 100) / 100,
-        voucherCount: itemVouchers.length,
-        vouchers: itemVouchers
+        budgeted: bAmount,
+        spent: itemSpent,
+        remaining: bAmount - itemSpent,
+        vouchersCount: itemVouchers.length
       };
     });
 
-    // Vouchers generales a la categoría sin subpartida
-    const generalVouchers = budgetVouchers.filter(v => v.categoryId === cat.id && !v.itemId);
-    const genSpent = generalVouchers.reduce((acc, v) => {
-      let val = v.amount;
-      if (v.currency === 'USD' && budget.currency === 'CRC') {
-        val = val * exchangeRate;
-      } else if (v.currency === 'CRC' && budget.currency === 'USD') {
-        val = val / exchangeRate;
+    const unassignedVouchers = allVouchers.filter(v =>
+      v.budgetId === budget.id &&
+      v.categoryId === cat.id &&
+      !v.itemId &&
+      v.status === 'classified'
+    );
+    const unassignedSpent = unassignedVouchers.reduce((acc, v) => {
+      let amountInBudgetCurr = Number(v.amount) || 0;
+      if (v.currency !== budget.currency) {
+        const rate = settings.exchangeRateUsdCrc || 515;
+        if (budget.currency === 'CRC' && v.currency === 'USD') {
+          amountInBudgetCurr = amountInBudgetCurr * rate;
+        } else if (budget.currency === 'USD' && v.currency === 'CRC') {
+          amountInBudgetCurr = amountInBudgetCurr / rate;
+        }
       }
-      return acc + val;
+      return acc + amountInBudgetCurr;
     }, 0);
-    catSpent += genSpent;
 
-    const catBudgeted = enrichedItems.reduce((acc, i) => acc + (i.budgeted || 0), 0);
-    totalBudgetSpent += catSpent;
+    catSpent += unassignedSpent;
 
     return {
       ...cat,
-      items: enrichedItems,
       totalBudgeted: catBudgeted,
-      totalSpent: Math.round(catSpent * 100) / 100,
-      remaining: Math.round((catBudgeted - catSpent) * 100) / 100,
-      percentSpent: catBudgeted > 0 ? Math.round((catSpent / catBudgeted) * 100) : 0
+      totalSpent: catSpent,
+      remaining: catBudgeted - catSpent,
+      items: enrichedItems,
+      unassignedSpent,
+      vouchersCount: (cat.items || []).reduce((acc, i) => acc + (enrichedItems.find(ei => ei.id === i.id)?.vouchersCount || 0), 0) + unassignedVouchers.length
     };
   });
 
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
+  const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0);
 
   return {
     ...budget,
+    categories: enrichedCategories,
     totalBudgeted,
-    totalSpent: Math.round(totalBudgetSpent * 100) / 100,
-    remaining: Math.round((totalBudgeted - totalBudgetSpent) * 100) / 100,
-    percentSpent: totalBudgeted > 0 ? Math.round((totalBudgetSpent / totalBudgeted) * 100) : 0,
-    categories: enrichedCategories
+    totalSpent,
+    remaining: totalBudgeted - totalSpent,
+    exchangeRateUsdCrc: settings.exchangeRateUsdCrc || 515
   };
 }
 
-// ---------------- ENDPOINTS DE PRESUPUESTOS DINÁMICOS ----------------
+// ---------------- ENDPOINTS DE PRESUPUESTOS (PROTEGIDOS CON REQUIRES AUTH) ----------------
 
-// Listar todos los presupuestos de un mes
-app.get('/api/budgets', (req, res) => {
+// Listar todos los presupuestos del usuario autenticado
+app.get('/api/budgets', requireAuth, (req, res) => {
   try {
     const { month } = req.query;
-    const rawBudgets = storage.getBudgetsByMonth(month, req.user?.id);
-    const enriched = rawBudgets.map(b => computeEnrichedBudget(b, req.user?.id));
-    const activeId = storage.getActiveBudgetId(req.user?.id);
+    const rawBudgets = storage.getBudgetsByMonth(month, req.user.id);
+    const enriched = rawBudgets.map(b => computeEnrichedBudget(b, req.user.id));
+    const activeId = storage.getActiveBudgetId(req.user.id);
     res.json({
       activeBudgetId: activeId,
       budgets: enriched
@@ -318,130 +362,133 @@ app.get('/api/budgets', (req, res) => {
   }
 });
 
-// Establecer presupuesto activo
-app.post('/api/budgets/active', (req, res) => {
+// Establecer presupuesto activo para el usuario
+app.post('/api/budgets/active', requireAuth, (req, res) => {
   try {
     const { budgetId } = req.body;
     if (budgetId) {
-      storage.setActiveBudgetId(req.user?.id, budgetId);
+      storage.setActiveBudgetId(req.user.id, budgetId);
     }
-    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user?.id) });
+    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user.id) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 // Obtener un presupuesto individual por ID
-app.get('/api/budgets/:id', (req, res) => {
+app.get('/api/budgets/:id', requireAuth, (req, res) => {
   try {
-    const raw = storage.getBudgetById(req.params.id);
-    if (!raw) return res.status(404).json({ error: 'Presupuesto no encontrado' });
-    storage.setActiveBudgetId(req.user?.id, raw.id);
-    res.json(computeEnrichedBudget(raw, req.user?.id));
+    const raw = storage.getBudgetById(req.params.id, req.user.id);
+    if (!raw) return res.status(404).json({ error: 'Presupuesto no encontrado o no autorizado' });
+    storage.setActiveBudgetId(req.user.id, raw.id);
+    res.json(computeEnrichedBudget(raw, req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Crear nuevo presupuesto (Cualquier nombre, moneda y plantilla)
-app.post('/api/budgets', (req, res) => {
+// Crear nuevo presupuesto
+app.post('/api/budgets', requireAuth, (req, res) => {
   try {
-    const created = storage.createBudget({ ...req.body, userId: req.user?.id });
-    res.json(computeEnrichedBudget(created, req.user?.id));
+    const created = storage.createBudget({ ...req.body, userId: req.user.id });
+    res.json(computeEnrichedBudget(created, req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Actualizar metadata de presupuesto
-app.put('/api/budgets/:id', (req, res) => {
+// Actualizar metadata de presupuesto (IDOR protegido)
+app.put('/api/budgets/:id', requireAuth, (req, res) => {
   try {
-    const updated = storage.updateBudget(req.params.id, req.body);
-    res.json(computeEnrichedBudget(updated, req.user?.id));
+    const updated = storage.updateBudget(req.params.id, req.body, req.user.id);
+    if (!updated) return res.status(404).json({ error: 'Presupuesto no encontrado o no autorizado' });
+    res.json(computeEnrichedBudget(updated, req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Eliminar presupuesto
-app.delete('/api/budgets/:id', (req, res) => {
+// Eliminar presupuesto (IDOR protegido)
+app.delete('/api/budgets/:id', requireAuth, (req, res) => {
   try {
-    storage.deleteBudget(req.params.id, req.user?.id);
-    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user?.id) });
+    storage.deleteBudget(req.params.id, req.user.id);
+    res.json({ success: true, activeBudgetId: storage.getActiveBudgetId(req.user.id) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
 
 // Clonar presupuesto a otro mes
-app.post('/api/budgets/:id/clone', (req, res) => {
+app.post('/api/budgets/:id/clone', requireAuth, (req, res) => {
   try {
     const { targetMonth, newName } = req.body;
-    const cloned = storage.cloneBudget(req.params.id, targetMonth, newName, req.user?.id);
-    res.json(computeEnrichedBudget(cloned, req.user?.id));
+    const cloned = storage.cloneBudget(req.params.id, targetMonth, newName, req.user.id);
+    res.json(computeEnrichedBudget(cloned, req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Operaciones dentro de un presupuesto
-app.post('/api/budgets/:id/category', (req, res) => {
+// Operaciones de Categorías y Partidas (IDOR protegido)
+app.post('/api/budgets/:id/category', requireAuth, (req, res) => {
   try {
     const { name, icon } = req.body;
-    storage.addCategory(req.params.id, name, icon);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
+    const newCat = storage.addCategory(req.params.id, name, icon, req.user.id);
+    if (!newCat) return res.status(404).json({ error: 'Presupuesto no encontrado o no autorizado' });
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/budgets/:id/category/:catId', (req, res) => {
+app.delete('/api/budgets/:id/category/:catId', requireAuth, (req, res) => {
   try {
-    storage.deleteCategory(req.params.id, req.params.catId);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
+    const deleted = storage.deleteCategory(req.params.id, req.params.catId, req.user.id);
+    if (!deleted) return res.status(404).json({ error: 'Presupuesto no encontrado o no autorizado' });
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/budgets/:id/item', (req, res) => {
+app.post('/api/budgets/:id/item', requireAuth, (req, res) => {
   try {
     const { categoryId, itemId, name, budgeted } = req.body;
     if (itemId) {
-      storage.updateBudgetItem(req.params.id, categoryId, itemId, budgeted);
+      storage.updateBudgetItem(req.params.id, categoryId, itemId, budgeted, req.user.id);
     } else {
-      storage.addBudgetItem(req.params.id, categoryId, name, budgeted);
+      storage.addBudgetItem(req.params.id, categoryId, name, budgeted, req.user.id);
     }
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.delete('/api/budgets/:id/category/:catId/item/:itemId', (req, res) => {
+app.delete('/api/budgets/:id/category/:catId/item/:itemId', requireAuth, (req, res) => {
   try {
-    storage.deleteBudgetItem(req.params.id, req.params.catId, req.params.itemId);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
+    storage.deleteBudgetItem(req.params.id, req.params.catId, req.params.itemId, req.user.id);
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/budgets/:id/income', (req, res) => {
+app.post('/api/budgets/:id/income', requireAuth, (req, res) => {
   try {
-    storage.updateIncome(req.params.id, req.body.amount);
-    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id), req.user?.id));
+    storage.updateIncome(req.params.id, req.body.amount, req.user.id);
+    res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// ---------------- VOUCHERS Y CONCILIACIÓN ----------------
+// ---------------- VOUCHERS Y CONCILIACIÓN (PROTEGIDOS) ----------------
 
-app.get('/api/vouchers', (req, res) => {
+app.get('/api/vouchers', requireAuth, (req, res) => {
   try {
     const { status, budgetId, month } = req.query;
-    let vouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === req.user?.id);
+    let vouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === req.user.id);
     if (status && status !== 'all') {
       vouchers = vouchers.filter(v => v.status === status);
     }
@@ -457,7 +504,7 @@ app.get('/api/vouchers', (req, res) => {
   }
 });
 
-app.post('/api/vouchers/classify', (req, res) => {
+app.post('/api/vouchers/classify', requireAuth, (req, res) => {
   try {
     const { voucherId, budgetId, categoryId, itemId, createRule, ruleKeyword } = req.body;
     const updated = storage.classifyVoucher(voucherId, {
@@ -466,34 +513,34 @@ app.post('/api/vouchers/classify', (req, res) => {
       itemId,
       createRule,
       ruleKeyword
-    });
-    if (!updated) return res.status(404).json({ error: 'Voucher no encontrado' });
+    }, req.user.id);
+    if (!updated) return res.status(404).json({ error: 'Voucher no encontrado o no autorizado' });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/vouchers/dismiss', (req, res) => {
+app.post('/api/vouchers/dismiss', requireAuth, (req, res) => {
   try {
-    const updated = storage.dismissVoucher(req.body.voucherId);
+    const updated = storage.dismissVoucher(req.body.voucherId, req.user.id);
+    if (!updated) return res.status(404).json({ error: 'Voucher no encontrado o no autorizado' });
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/vouchers/delete', (req, res) => {
+app.post('/api/vouchers/delete', requireAuth, (req, res) => {
   try {
-    storage.deleteVoucher(req.body.voucherId);
+    storage.deleteVoucher(req.body.voucherId, req.user.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Pegar texto o comprobante manual
-app.post('/api/vouchers/manual', (req, res) => {
+app.post('/api/vouchers/manual', requireAuth, (req, res) => {
   const { text, subject, customAmount, customMerchant, customCurrency, date, targetBudgetId } = req.body;
   try {
     let parsed;
@@ -520,19 +567,18 @@ app.post('/api/vouchers/manual', (req, res) => {
       rawSubject: subject || 'Registro Manual',
       rawSnippet: text ? text.slice(0, 200) : 'Ingresado manualmente',
       status: 'pending',
-      suggestedBudgetId: targetBudgetId || storage.getActiveBudgetId(req.user?.id)
-    }, req.user?.id);
+      suggestedBudgetId: targetBudgetId || storage.getActiveBudgetId(req.user.id)
+    }, req.user.id);
     res.json(voucher);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Cargar vouchers demo para probar inmediatamente
-app.post('/api/vouchers/demo-seed', (req, res) => {
+app.post('/api/vouchers/demo-seed', requireAuth, (req, res) => {
   try {
     const today = new Date();
-    const activeBudgetId = storage.getActiveBudgetId(req.user?.id);
+    const activeBudgetId = storage.getActiveBudgetId(req.user.id);
     const demoItems = [
       {
         merchant: 'AUTOMERCADO ESCAZU',
@@ -591,7 +637,7 @@ app.post('/api/vouchers/demo-seed', (req, res) => {
       const v = storage.addVoucher({
         ...item,
         suggestedBudgetId: item.currency === 'USD' ? 'bgt_viaje_cancun' : activeBudgetId
-      }, req.user?.id);
+      }, req.user.id);
       if (v) added.push(v);
     }
 
@@ -602,7 +648,7 @@ app.post('/api/vouchers/demo-seed', (req, res) => {
 });
 
 // ---------------- WEBHOOK APPLE PAY / ATAJOS DE IOS ----------------
-// Permite que un atajo de iPhone envíe transacciones cada vez que se paga con Apple Pay
+// Token único de webhook generado por el sistema
 app.post('/api/webhook/apple-pay', (req, res) => {
   try {
     const token = req.query.token;
@@ -612,7 +658,7 @@ app.post('/api/webhook/apple-pay', (req, res) => {
       return res.status(401).json({ error: 'Token de webhook inválido o no provisto' });
     }
 
-    const { amount, merchant, currency, card, date, notes } = req.body;
+    const { amount, merchant, currency, card, date, notes, userId } = req.body;
 
     if (!amount || !merchant) {
       return res.status(400).json({ error: 'Monto y comercio son requeridos' });
@@ -631,7 +677,7 @@ app.post('/api/webhook/apple-pay', (req, res) => {
       rawSubject: 'Apple Pay Transacción Instantánea',
       rawSnippet: `Pago registrado vía Apple Pay en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
       status: 'pending'
-    }, 'usr_kevin');
+    }, userId || 'usr_kevin');
 
     res.json({
       success: true,
@@ -643,9 +689,9 @@ app.post('/api/webhook/apple-pay', (req, res) => {
   }
 });
 
-// ---------------- CORREO IMAP ESTÁNDAR (SIN GOOGLE CLOUD CONSOLE) ----------------
+// ---------------- CONFIGURACIÓN IMAP ESTÁNDAR (PROTEGIDO) ----------------
 
-app.get('/api/email/config', (req, res) => {
+app.get('/api/email/config', requireAuth, (req, res) => {
   const config = imapService.getImapConfig();
   res.json({
     host: config.host,
@@ -656,7 +702,7 @@ app.get('/api/email/config', (req, res) => {
   });
 });
 
-app.post('/api/email/config', (req, res) => {
+app.post('/api/email/config', requireAuth, (req, res) => {
   try {
     const saved = imapService.saveImapConfig(req.body);
     res.json({ success: true, config: { host: saved.host, port: saved.port, user: saved.user } });
@@ -665,7 +711,7 @@ app.post('/api/email/config', (req, res) => {
   }
 });
 
-app.post('/api/email/test', async (req, res) => {
+app.post('/api/email/test', requireAuth, async (req, res) => {
   try {
     const result = await imapService.testConnection(req.body);
     res.json(result);
@@ -674,7 +720,7 @@ app.post('/api/email/test', async (req, res) => {
   }
 });
 
-app.post('/api/email/sync', async (req, res) => {
+app.post('/api/email/sync', requireAuth, async (req, res) => {
   try {
     const result = await imapService.syncVouchers();
     res.json(result);
@@ -683,13 +729,13 @@ app.post('/api/email/sync', async (req, res) => {
   }
 });
 
-// ---------------- REGLAS DE FILTRADO DE CORREO ----------------
+// ---------------- REGLAS DE FILTRADO DE CORREO (PROTEGIDO) ----------------
 
-app.get('/api/email/filters', (req, res) => {
+app.get('/api/email/filters', requireAuth, (req, res) => {
   res.json(storage.getEmailFilters());
 });
 
-app.post('/api/email/filters', (req, res) => {
+app.post('/api/email/filters', requireAuth, (req, res) => {
   try {
     const updated = storage.saveEmailFilters(req.body);
     autoSyncWorker.restart();
@@ -699,7 +745,7 @@ app.post('/api/email/filters', (req, res) => {
   }
 });
 
-app.post('/api/email/filters/sender', (req, res) => {
+app.post('/api/email/filters/sender', requireAuth, (req, res) => {
   try {
     const { sender } = req.body;
     if (!sender) return res.status(400).json({ error: 'Remitente requerido' });
@@ -710,7 +756,7 @@ app.post('/api/email/filters/sender', (req, res) => {
   }
 });
 
-app.delete('/api/email/filters/sender', (req, res) => {
+app.delete('/api/email/filters/sender', requireAuth, (req, res) => {
   try {
     const { sender } = req.body;
     const updated = storage.removeAllowedSender(sender);
@@ -720,7 +766,7 @@ app.delete('/api/email/filters/sender', (req, res) => {
   }
 });
 
-app.post('/api/email/filters/keyword', (req, res) => {
+app.post('/api/email/filters/keyword', requireAuth, (req, res) => {
   try {
     const { keyword } = req.body;
     if (!keyword) return res.status(400).json({ error: 'Palabra clave requerida' });
@@ -731,7 +777,7 @@ app.post('/api/email/filters/keyword', (req, res) => {
   }
 });
 
-app.delete('/api/email/filters/keyword', (req, res) => {
+app.delete('/api/email/filters/keyword', requireAuth, (req, res) => {
   try {
     const { keyword } = req.body;
     const updated = storage.removeSubjectKeyword(keyword);
@@ -741,13 +787,13 @@ app.delete('/api/email/filters/keyword', (req, res) => {
   }
 });
 
-// ---------------- REGLAS DE CATEGORIZACIÓN ----------------
+// ---------------- REGLAS DE CATEGORIZACIÓN (PROTEGIDO) ----------------
 
-app.get('/api/rules', (req, res) => {
+app.get('/api/rules', requireAuth, (req, res) => {
   res.json(storage.getRules());
 });
 
-app.post('/api/rules', (req, res) => {
+app.post('/api/rules', requireAuth, (req, res) => {
   try {
     const newRule = storage.addRule(req.body);
     res.json(newRule);
@@ -756,7 +802,7 @@ app.post('/api/rules', (req, res) => {
   }
 });
 
-app.delete('/api/rules/:id', (req, res) => {
+app.delete('/api/rules/:id', requireAuth, (req, res) => {
   try {
     storage.deleteRule(req.params.id);
     res.json({ success: true });
@@ -765,12 +811,12 @@ app.delete('/api/rules/:id', (req, res) => {
   }
 });
 
-// Ajustes
-app.get('/api/settings', (req, res) => {
+// Ajustes del sistema (PROTEGIDO)
+app.get('/api/settings', requireAuth, (req, res) => {
   const settings = storage.getSettings();
   res.json({
     ...settings,
-    applePayWebhookUrl: `http://${req.headers.host || 'localhost:3001'}/api/webhook/apple-pay?token=${settings.applePayWebhookToken}`
+    applePayWebhookUrl: `https://${req.headers.host || 'presupuestos.pasmed-ia.com'}/api/webhook/apple-pay?token=${settings.applePayWebhookToken}`
   });
 });
 
@@ -785,11 +831,10 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-// Iniciar el servidor web de inmediato y escuchar en todas las interfaces de red (0.0.0.0)
+// Iniciar servidor
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`✓ Servidor de Presupuestos Dinámicos escuchando en http://0.0.0.0:${PORT}`);
+  console.log(`✓ Servidor blindado y escuchando en http://0.0.0.0:${PORT}`);
   autoSyncWorker.start();
-  // Sincronizar Firestore en segundo plano sin bloquear peticiones web entrantes
   storage.init().catch(err => {
     console.warn('Advertencia inicializando Firestore:', err.message);
   });

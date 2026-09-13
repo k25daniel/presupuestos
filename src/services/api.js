@@ -1,5 +1,13 @@
 const BASE_URL = '/api';
 
+function getStoredToken() {
+  try {
+    return localStorage.getItem('budget_app_token') || '';
+  } catch (e) {
+    return '';
+  }
+}
+
 function getStoredUserId() {
   try {
     const saved = localStorage.getItem('budget_app_user');
@@ -11,8 +19,26 @@ function getStoredUserId() {
   return '';
 }
 
+function saveAuthSession(user, token) {
+  if (user) {
+    localStorage.setItem('budget_app_user', JSON.stringify(user));
+  }
+  if (token) {
+    localStorage.setItem('budget_app_token', token);
+  }
+}
+
+function clearAuthSession() {
+  localStorage.removeItem('budget_app_user');
+  localStorage.removeItem('budget_app_token');
+}
+
 function defaultHeaders(customHeaders = {}) {
   const headers = { ...customHeaders };
+  const token = getStoredToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
   const uid = getStoredUserId();
   if (uid) {
     headers['x-user-id'] = uid;
@@ -20,22 +46,42 @@ function defaultHeaders(customHeaders = {}) {
   return headers;
 }
 
+/**
+ * Envoltorio centralizado para peticiones a la API con autenticación e intercepción de 401
+ */
+async function apiFetch(endpoint, options = {}) {
+  const headers = defaultHeaders(options.headers || {});
+  const res = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
+    headers
+  });
+
+  if (res.status === 401) {
+    clearAuthSession();
+    window.dispatchEvent(new CustomEvent('auth:expired'));
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || 'Tu sesión ha expirado o no es válida. Por favor ingresa nuevamente.');
+  }
+
+  return res;
+}
+
 export const api = {
   // Presupuestos Dinámicos
   async getBudgets(month = '') {
-    const res = await fetch(`${BASE_URL}/budgets?month=${month}`);
+    const res = await apiFetch(`/budgets?month=${month}`);
     if (!res.ok) throw new Error('Error al obtener presupuestos');
     return res.json();
   },
 
   async getBudget(id) {
-    const res = await fetch(`${BASE_URL}/budgets/${id}`);
+    const res = await apiFetch(`/budgets/${id}`);
     if (!res.ok) throw new Error('Error al cargar presupuesto');
     return res.json();
   },
 
   async setActiveBudget(budgetId) {
-    const res = await fetch(`${BASE_URL}/budgets/active`, {
+    const res = await apiFetch('/budgets/active', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ budgetId })
@@ -45,7 +91,7 @@ export const api = {
   },
 
   async createBudget(payload) {
-    const res = await fetch(`${BASE_URL}/budgets`, {
+    const res = await apiFetch('/budgets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -55,7 +101,7 @@ export const api = {
   },
 
   async updateBudget(id, payload) {
-    const res = await fetch(`${BASE_URL}/budgets/${id}`, {
+    const res = await apiFetch(`/budgets/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -65,7 +111,7 @@ export const api = {
   },
 
   async deleteBudget(id) {
-    const res = await fetch(`${BASE_URL}/budgets/${id}`, {
+    const res = await apiFetch(`/budgets/${id}`, {
       method: 'DELETE'
     });
     if (!res.ok) {
@@ -76,7 +122,7 @@ export const api = {
   },
 
   async cloneBudget(id, targetMonth, newName) {
-    const res = await fetch(`${BASE_URL}/budgets/${id}/clone`, {
+    const res = await apiFetch(`/budgets/${id}/clone`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ targetMonth, newName })
@@ -87,7 +133,7 @@ export const api = {
 
   // Partidas y Categorías
   async addCategory(budgetId, name, icon) {
-    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category`, {
+    const res = await apiFetch(`/budgets/${budgetId}/category`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, icon })
@@ -97,7 +143,7 @@ export const api = {
   },
 
   async deleteCategory(budgetId, catId) {
-    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category/${catId}`, {
+    const res = await apiFetch(`/budgets/${budgetId}/category/${catId}`, {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error('Error al eliminar categoría');
@@ -105,7 +151,7 @@ export const api = {
   },
 
   async saveItem({ budgetId, categoryId, itemId, name, budgeted }) {
-    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/item`, {
+    const res = await apiFetch(`/budgets/${budgetId}/item`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ categoryId, itemId, name, budgeted })
@@ -115,7 +161,7 @@ export const api = {
   },
 
   async deleteItem(budgetId, categoryId, itemId) {
-    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
+    const res = await apiFetch(`/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error('Error al eliminar partida');
@@ -123,7 +169,7 @@ export const api = {
   },
 
   async updateIncome(budgetId, amount) {
-    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/income`, {
+    const res = await apiFetch(`/budgets/${budgetId}/income`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount })
@@ -138,13 +184,13 @@ export const api = {
     if (status) params.append('status', status);
     if (budgetId) params.append('budgetId', budgetId);
     if (month) params.append('month', month);
-    const res = await fetch(`${BASE_URL}/vouchers?${params.toString()}`);
+    const res = await apiFetch(`/vouchers?${params.toString()}`);
     if (!res.ok) throw new Error('Error al obtener comprobantes');
     return res.json();
   },
 
   async classifyVoucher(payload) {
-    const res = await fetch(`${BASE_URL}/vouchers/classify`, {
+    const res = await apiFetch('/vouchers/classify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -154,7 +200,7 @@ export const api = {
   },
 
   async dismissVoucher(voucherId) {
-    const res = await fetch(`${BASE_URL}/vouchers/dismiss`, {
+    const res = await apiFetch('/vouchers/dismiss', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ voucherId })
@@ -164,7 +210,7 @@ export const api = {
   },
 
   async deleteVoucher(voucherId) {
-    const res = await fetch(`${BASE_URL}/vouchers/delete`, {
+    const res = await apiFetch('/vouchers/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ voucherId })
@@ -174,7 +220,7 @@ export const api = {
   },
 
   async addManualVoucher(payload) {
-    const res = await fetch(`${BASE_URL}/vouchers/manual`, {
+    const res = await apiFetch('/vouchers/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -184,7 +230,7 @@ export const api = {
   },
 
   async seedDemoVouchers() {
-    const res = await fetch(`${BASE_URL}/vouchers/demo-seed`, {
+    const res = await apiFetch('/vouchers/demo-seed', {
       method: 'POST'
     });
     if (!res.ok) throw new Error('Error al cargar datos de prueba');
@@ -193,19 +239,19 @@ export const api = {
 
   // IMAP Directo y Apple Pay Settings
   async getSettings() {
-    const res = await fetch(`${BASE_URL}/settings`);
+    const res = await apiFetch('/settings');
     if (!res.ok) throw new Error('Error al obtener ajustes');
     return res.json();
   },
 
   async getEmailConfig() {
-    const res = await fetch(`${BASE_URL}/email/config`);
+    const res = await apiFetch('/email/config');
     if (!res.ok) throw new Error('Error al obtener configuración de correo');
     return res.json();
   },
 
   async saveEmailConfig(config) {
-    const res = await fetch(`${BASE_URL}/email/config`, {
+    const res = await apiFetch('/email/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config)
@@ -215,7 +261,7 @@ export const api = {
   },
 
   async testEmailConfig(config) {
-    const res = await fetch(`${BASE_URL}/email/test`, {
+    const res = await apiFetch('/email/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config)
@@ -228,7 +274,7 @@ export const api = {
   },
 
   async syncEmail() {
-    const res = await fetch(`${BASE_URL}/email/sync`, {
+    const res = await apiFetch('/email/sync', {
       method: 'POST'
     });
     if (!res.ok) {
@@ -240,13 +286,13 @@ export const api = {
 
   // Filtros de Correo
   async getEmailFilters() {
-    const res = await fetch(`${BASE_URL}/email/filters`);
+    const res = await apiFetch('/email/filters');
     if (!res.ok) throw new Error('Error al obtener filtros de correo');
     return res.json();
   },
 
   async saveEmailFilters(filters) {
-    const res = await fetch(`${BASE_URL}/email/filters`, {
+    const res = await apiFetch('/email/filters', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(filters)
@@ -256,7 +302,7 @@ export const api = {
   },
 
   async addAllowedSender(sender) {
-    const res = await fetch(`${BASE_URL}/email/filters/sender`, {
+    const res = await apiFetch('/email/filters/sender', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sender })
@@ -266,7 +312,7 @@ export const api = {
   },
 
   async removeAllowedSender(sender) {
-    const res = await fetch(`${BASE_URL}/email/filters/sender`, {
+    const res = await apiFetch('/email/filters/sender', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sender })
@@ -276,7 +322,7 @@ export const api = {
   },
 
   async addSubjectKeyword(keyword) {
-    const res = await fetch(`${BASE_URL}/email/filters/keyword`, {
+    const res = await apiFetch('/email/filters/keyword', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ keyword })
@@ -286,7 +332,7 @@ export const api = {
   },
 
   async removeSubjectKeyword(keyword) {
-    const res = await fetch(`${BASE_URL}/email/filters/keyword`, {
+    const res = await apiFetch('/email/filters/keyword', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ keyword })
@@ -297,13 +343,13 @@ export const api = {
 
   // Reglas
   async getRules() {
-    const res = await fetch(`${BASE_URL}/rules`);
+    const res = await apiFetch('/rules');
     if (!res.ok) throw new Error('Error al obtener reglas');
     return res.json();
   },
 
   async addRule(rule) {
-    const res = await fetch(`${BASE_URL}/rules`, {
+    const res = await apiFetch('/rules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(rule)
@@ -313,19 +359,17 @@ export const api = {
   },
 
   async deleteRule(ruleId) {
-    const res = await fetch(`${BASE_URL}/rules/${ruleId}`, {
+    const res = await apiFetch(`/rules/${ruleId}`, {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error('Error al eliminar regla');
     return res.json();
   },
 
-  // ---------------- AUTENTICACIÓN GMAIL ----------------
+  // ---------------- AUTENTICACIÓN ----------------
   async getCurrentUser() {
     try {
-      const res = await fetch(`${BASE_URL}/auth/me`, {
-        headers: defaultHeaders()
-      });
+      const res = await apiFetch('/auth/me');
       if (!res.ok) return null;
       const data = await res.json();
       return data.user;
@@ -341,13 +385,11 @@ export const api = {
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Error al crear cuenta');
     }
     const data = await res.json();
-    if (data.user) {
-      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
-    }
+    saveAuthSession(data.user, data.token);
     return data.user;
   },
 
@@ -358,27 +400,25 @@ export const api = {
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Error al iniciar sesión');
     }
     const data = await res.json();
-    if (data.user) {
-      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
-    }
+    saveAuthSession(data.user, data.token);
     return data.user;
   },
 
   async logout() {
     try {
-      await fetch(`${BASE_URL}/auth/logout`, { method: 'POST', headers: defaultHeaders() });
+      await apiFetch('/auth/logout', { method: 'POST' });
     } catch (e) {}
-    localStorage.removeItem('budget_app_user');
+    clearAuthSession();
     return true;
   },
 
   async getFamilyMembers() {
     try {
-      const res = await fetch(`${BASE_URL}/auth/family-members`);
+      const res = await apiFetch('/auth/family-members');
       if (!res.ok) return [];
       return res.json();
     } catch (e) {
@@ -397,13 +437,13 @@ export const api = {
   },
 
   async changePin(currentPin, newPin) {
-    const res = await fetch(`${BASE_URL}/auth/change-pin`, {
+    const res = await apiFetch('/auth/change-pin', {
       method: 'POST',
-      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPin, newPin })
     });
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Error al cambiar PIN');
     }
     return res.json();
@@ -416,13 +456,11 @@ export const api = {
       body: JSON.stringify({ credential })
     });
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Error al autenticar con Google');
     }
     const data = await res.json();
-    if (data.user) {
-      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
-    }
+    saveAuthSession(data.user, data.token);
     return data.user;
   }
 };

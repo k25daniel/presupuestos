@@ -6,3 +6,8 @@ node_modules/
 serviceAccountKey.json
 *firebase-adminsdk*.json
 data/
+.session_secret
+*.session_secret
+data/.session_secret
+tokens_*.json
+credentials.json
