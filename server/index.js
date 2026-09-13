@@ -697,7 +697,15 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`✓ Servidor de Presupuestos Dinámicos corriendo en http://localhost:${PORT}`);
-  autoSyncWorker.start();
+storage.init().then(() => {
+  app.listen(PORT, () => {
+    console.log(`✓ Servidor de Presupuestos Dinámicos corriendo en http://localhost:${PORT}`);
+    autoSyncWorker.start();
+  });
+}).catch(err => {
+  console.error('Error durante la inicialización de storage:', err);
+  app.listen(PORT, () => {
+    console.log(`✓ Servidor corriendo con almacenamiento fallback en http://localhost:${PORT}`);
+    autoSyncWorker.start();
+  });
 });

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { firestoreSync } from './firestore-sync.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -175,6 +176,30 @@ export const DEFAULT_BUDGETS = [
 ];
 
 export const storage = {
+  async init() {
+    try {
+      const localData = {
+        users: this.getUsers(),
+        budgets: this.getAllBudgets(),
+        vouchers: this.getVouchers(),
+        rules: this.getRules(),
+        settings: this.getSettings()
+      };
+      await firestoreSync.init(localData);
+      const cloud = await firestoreSync.fetchAll();
+      if (cloud) {
+        if (cloud.users?.length) writeJSON(USERS_FILE, cloud.users);
+        if (cloud.budgets?.length) writeJSON(BUDGETS_FILE, cloud.budgets);
+        if (cloud.vouchers?.length) writeJSON(VOUCHERS_FILE, cloud.vouchers);
+        if (cloud.rules?.length) writeJSON(RULES_FILE, cloud.rules);
+        if (cloud.settings) writeJSON(SETTINGS_FILE, cloud.settings);
+        console.log('✓ Memoria sincronizada con Firebase Cloud Firestore.');
+      }
+    } catch (e) {
+      console.warn('Advertencia en init de storage:', e.message);
+    }
+  },
+
   // ---------------- AJUSTES Y WEBHOOK ----------------
   getSettings() {
     const settings = readJSON(SETTINGS_FILE, {
@@ -201,6 +226,7 @@ export const storage = {
 
   saveSettings(settings) {
     writeJSON(SETTINGS_FILE, settings);
+    firestoreSync.saveSettings(settings);
   },
 
   getActiveBudgetId(userId) {
@@ -306,6 +332,9 @@ export const storage = {
 
   saveBudgets(budgets) {
     writeJSON(BUDGETS_FILE, budgets);
+    if (Array.isArray(budgets)) {
+      budgets.forEach(b => firestoreSync.saveBudget(b));
+    }
   },
 
   getBudgetsByMonth(monthStr, userId) {
@@ -368,6 +397,7 @@ export const storage = {
     }
     budgets = budgets.filter(b => b.id !== budgetId);
     this.saveBudgets(budgets);
+    firestoreSync.deleteBudget(budgetId);
     const remainingUserBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === userId);
     if (remainingUserBudgets.length > 0 && userId) {
       this.setActiveBudgetId(userId, remainingUserBudgets[0].id);
@@ -526,6 +556,7 @@ export const storage = {
 
     vouchers.unshift(newVoucher);
     this.saveVouchers(vouchers);
+    firestoreSync.saveVoucher(newVoucher);
     return newVoucher;
   },
 
@@ -553,6 +584,7 @@ export const storage = {
     }
 
     this.saveVouchers(vouchers);
+    firestoreSync.saveVoucher(voucher);
     return voucher;
   },
 
@@ -562,6 +594,7 @@ export const storage = {
     if (voucher) {
       voucher.status = 'dismissed';
       this.saveVouchers(vouchers);
+      firestoreSync.saveVoucher(voucher);
       return voucher;
     }
     return null;
@@ -571,6 +604,7 @@ export const storage = {
     let vouchers = this.getVouchers();
     vouchers = vouchers.filter(v => v.id !== voucherId);
     this.saveVouchers(vouchers);
+    firestoreSync.deleteVoucher(voucherId);
     return true;
   },
 
@@ -588,6 +622,7 @@ export const storage = {
 
   saveRules(rules) {
     writeJSON(RULES_FILE, rules);
+    firestoreSync.saveRules(rules);
   },
 
   addRule(rule) {
@@ -612,6 +647,7 @@ export const storage = {
     const rules = this.getRules();
     const filtered = rules.filter(r => r.id !== ruleId);
     this.saveRules(filtered);
+    firestoreSync.deleteRule(ruleId);
     return true;
   },
 
@@ -637,15 +673,8 @@ export const storage = {
         avatar: '👨‍💼',
         familyGroupId: 'fam_bagnarello',
         role: 'admin',
-        picture: 'https://lh3.googleusercontent.com/a/ACg8ocK0eWOiPFrRlNt7ypIsw-tOb7vNSteKX4hxQUpvjhw-NMrQvelHuQ=s96-c'
-      },
-      {
-        id: 'usr_esposa',
-        email: 'esposa@gmail.com',
-        name: 'Esposa',
-        avatar: '👩‍💼',
-        familyGroupId: 'fam_bagnarello',
-        role: 'member'
+        picture: 'https://lh3.googleusercontent.com/a/ACg8ocK0eWOiPFrRlNt7ypIsw-tOb7vNSteKX4hxQUpvjhw-NMrQvelHuQ=s96-c',
+        pin: '1234'
       }
     ]);
   },
@@ -686,6 +715,7 @@ export const storage = {
     }
 
     writeJSON(USERS_FILE, users);
+    firestoreSync.saveUser(user);
     return user;
   },
 
