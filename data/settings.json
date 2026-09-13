@@ -1,0 +1,40 @@
+{
+  "currency": "CRC",
+  "exchangeRate": 515,
+  "gmailConfig": {
+    "configured": false,
+    "userEmail": "",
+    "lastSync": null
+  },
+  "activeUserId": "usr_kevin",
+  "applePayWebhookToken": "whk_x1xovszf",
+  "activeBudgetId": "bgt_hogar_actual",
+  "emailImapConfig": {
+    "host": "imap.gmail.com",
+    "port": 993,
+    "secure": true,
+    "user": "k25daniel@gmail.com",
+    "password": "wzvinhpejwbnrtqi",
+    "lastSync": "2026-09-13T19:17:20.320Z"
+  },
+  "emailFilters": {
+    "allowedSenders": [
+      "NotificacionBAC@baccredomatic.cr",
+      "notificaciones@bancobcr.com",
+      "alertas@bncr.fi.cr",
+      "notificaciones@davivienda.cr",
+      "servicioalcliente@promerica.fi.cr"
+    ],
+    "subjectKeywords": [
+      "Notificación de transacción",
+      "Voucher Digital",
+      "Comprobante",
+      "Compra aprobada",
+      "Cargo en cuenta",
+      "Transferencia SINPE",
+      "Recibo de compra"
+    ],
+    "autoSyncIntervalMinutes": 5,
+    "autoSyncEnabled": true
+  }
+}

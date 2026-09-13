@@ -1,0 +1,382 @@
+[
+  {
+    "id": "rule_1789326929341",
+    "keyword": "automercado escazu",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_super",
+    "createdAt": "2026-09-13T19:15:29.341Z"
+  },
+  {
+    "id": "rule_1789326928324",
+    "keyword": "american airlines",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:15:28.324Z"
+  },
+  {
+    "id": "rule_1789326928093",
+    "keyword": "hotel riu palace cancún",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:15:28.093Z"
+  },
+  {
+    "id": "rule_1789326927823",
+    "keyword": "gasolinera delta santa ana",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_gasolina",
+    "createdAt": "2026-09-13T19:15:27.823Z"
+  },
+  {
+    "id": "rule_1789326927522",
+    "keyword": "uber eats",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_uber_personal",
+    "createdAt": "2026-09-13T19:15:27.522Z"
+  },
+  {
+    "id": "rule_1789326879189",
+    "keyword": "uber",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_uber_personal",
+    "createdAt": "2026-09-13T19:14:39.189Z"
+  },
+  {
+    "id": "rule_1789326878126",
+    "keyword": "gasolinera delta por ₡28",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_gasolina",
+    "createdAt": "2026-09-13T19:14:38.126Z"
+  },
+  {
+    "id": "rule_1789326877793",
+    "keyword": "walmart escazu por un monto de ₡45",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_super",
+    "createdAt": "2026-09-13T19:14:37.793Z"
+  },
+  {
+    "id": "rule_1789326877208",
+    "keyword": "cargo: kolbi telecomunicaciones",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_internet",
+    "createdAt": "2026-09-13T19:14:37.208Z"
+  },
+  {
+    "id": "rule_1789326876593",
+    "keyword": "netflix",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_streaming",
+    "createdAt": "2026-09-13T19:14:36.593Z"
+  },
+  {
+    "id": "rule_1789326876159",
+    "keyword": "walmart escazu",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_super",
+    "createdAt": "2026-09-13T19:14:36.159Z"
+  },
+  {
+    "id": "rule_1789326875776",
+    "keyword": "facturación mensual kolbi fibra",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_internet",
+    "createdAt": "2026-09-13T19:14:35.776Z"
+  },
+  {
+    "id": "rule_1789326875391",
+    "keyword": "transferencia sinpe",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:35.391Z"
+  },
+  {
+    "id": "rule_1789326874309",
+    "keyword": "colones",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:34.309Z"
+  },
+  {
+    "id": "rule_1789326873522",
+    "keyword": "más información",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:33.522Z"
+  },
+  {
+    "id": "rule_1789326872308",
+    "keyword": "valeria berrocal arce",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:32.308Z"
+  },
+  {
+    "id": "rule_1789326871623",
+    "keyword": "anand monterrosa jimez",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:31.623Z"
+  },
+  {
+    "id": "rule_1789326870493",
+    "keyword": "godaddy",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:30.493Z"
+  },
+  {
+    "id": "rule_1789326870042",
+    "keyword": "zorem orlando navarr",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:30.042Z"
+  },
+  {
+    "id": "rule_1789326869042",
+    "keyword": "su cuta bcr la siguite transacci&oacute;n sinpe m&oacute;vil:",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:29.042Z"
+  },
+  {
+    "id": "rule_1789326868843",
+    "keyword": "tiempo real a tu cuta",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:28.843Z"
+  },
+  {
+    "id": "rule_1789326868326",
+    "keyword": "mí!",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:28.326Z"
+  },
+  {
+    "id": "rule_1789326867174",
+    "keyword": "tiempo real",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:27.174Z"
+  },
+  {
+    "id": "rule_1789326866926",
+    "keyword": "javier montero alpizar",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:26.927Z"
+  },
+  {
+    "id": "rule_1789326866030",
+    "keyword": "realizada",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": null,
+    "createdAt": "2026-09-13T19:14:26.030Z"
+  },
+  {
+    "id": "rule_1789326756239",
+    "keyword": "vindi",
+    "budgetId": "bgt_hogar_actual",
+    "budgetName": "Presupuesto Hogar",
+    "categoryId": "cat_super",
+    "categoryName": "Supermercado & Alimentación",
+    "itemId": "it_super_mensual",
+    "createdAt": "2026-09-13T19:12:36.239Z"
+  },
+  {
+    "id": "rule_1789325527181",
+    "keyword": "epa",
+    "budgetId": "bgt_1789325527165_hf26",
+    "budgetName": "Remodelación Cocina",
+    "categoryId": "cat_1789325527167",
+    "categoryName": "Materiales & Acabados",
+    "itemId": null,
+    "createdAt": "2026-09-13T18:52:07.181Z"
+  },
+  {
+    "id": "rule_1789324212919",
+    "keyword": "fischel",
+    "budgetType": "familiar",
+    "categoryId": "fam_salud",
+    "categoryName": "Salud & Bienestar Familiar",
+    "itemId": "item_farmacia",
+    "itemName": null,
+    "createdAt": "2026-09-13T18:30:12.919Z"
+  },
+  {
+    "id": "rule_1789324212873",
+    "keyword": "automercado",
+    "budgetType": "familiar",
+    "categoryId": "fam_alimentacion",
+    "categoryName": "Supermercado & Alimentación",
+    "itemId": "item_super",
+    "itemName": null,
+    "createdAt": "2026-09-13T18:30:12.873Z"
+  },
+  {
+    "id": "rule_walmart",
+    "keyword": "walmart",
+    "budgetType": "familiar",
+    "categoryId": "fam_alimentacion",
+    "categoryName": "Supermercado & Alimentación",
+    "itemId": "item_super",
+    "itemName": "Supermercado"
+  },
+  {
+    "id": "rule_masxmenos",
+    "keyword": "masxmenos",
+    "budgetType": "familiar",
+    "categoryId": "fam_alimentacion",
+    "categoryName": "Supermercado & Alimentación",
+    "itemId": "item_super",
+    "itemName": "Supermercado"
+  },
+  {
+    "id": "rule_freshmarket",
+    "keyword": "fresh market",
+    "budgetType": "familiar",
+    "categoryId": "fam_alimentacion",
+    "categoryName": "Supermercado & Alimentación",
+    "itemId": "item_super",
+    "itemName": "Supermercado"
+  },
+  {
+    "id": "rule_kolbi",
+    "keyword": "kolbi",
+    "budgetType": "familiar",
+    "categoryId": "fam_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_internet",
+    "itemName": "Internet / Telefonía"
+  },
+  {
+    "id": "rule_ice",
+    "keyword": "ice",
+    "budgetType": "familiar",
+    "categoryId": "fam_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_electricidad",
+    "itemName": "Electricidad (ICE / CNFL)"
+  },
+  {
+    "id": "rule_aya",
+    "keyword": "aya",
+    "budgetType": "familiar",
+    "categoryId": "fam_vivienda",
+    "categoryName": "Vivienda & Servicios",
+    "itemId": "item_agua",
+    "itemName": "Agua (AyA / ESPH)"
+  },
+  {
+    "id": "rule_gasolinera",
+    "keyword": "gasolinera",
+    "budgetType": "familiar",
+    "categoryId": "fam_transporte",
+    "categoryName": "Transporte & Vehículo Familiar",
+    "itemId": "item_gasolina",
+    "itemName": "Gasolina / Combustible"
+  },
+  {
+    "id": "rule_delta",
+    "keyword": "delta",
+    "budgetType": "familiar",
+    "categoryId": "fam_transporte",
+    "categoryName": "Transporte & Vehículo Familiar",
+    "itemId": "item_gasolina",
+    "itemName": "Gasolina / Combustible"
+  },
+  {
+    "id": "rule_bomba",
+    "keyword": "la bomba",
+    "budgetType": "familiar",
+    "categoryId": "fam_salud",
+    "categoryName": "Salud & Bienestar Familiar",
+    "itemId": "item_farmacia",
+    "itemName": "Farmacia & Medicamentos"
+  },
+  {
+    "id": "rule_spotify",
+    "keyword": "spotify",
+    "budgetType": "personal",
+    "categoryId": "pers_suscripciones",
+    "categoryName": "Suscripciones & Digital",
+    "itemId": "item_streaming",
+    "itemName": "Netflix, Spotify, YouTube"
+  }
+]

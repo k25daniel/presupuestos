@@ -1,0 +1,611 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.join(__dirname, '..', 'data');
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+const BUDGETS_FILE = path.join(DATA_DIR, 'budgets.json');
+const VOUCHERS_FILE = path.join(DATA_DIR, 'vouchers.json');
+const RULES_FILE = path.join(DATA_DIR, 'rules.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+
+function readJSON(file, defaultValue) {
+  try {
+    if (!fs.existsSync(file)) {
+      fs.writeFileSync(file, JSON.stringify(defaultValue, null, 2), 'utf-8');
+      return defaultValue;
+    }
+    const data = fs.readFileSync(file, 'utf-8');
+    return JSON.parse(data);
+  } catch (err) {
+    console.error(`Error reading ${file}:`, err);
+    return defaultValue;
+  }
+}
+
+function writeJSON(file, data) {
+  try {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error(`Error writing to ${file}:`, err);
+  }
+}
+
+// Plantillas de categorías para presupuestos nuevos
+export const TEMPLATES = {
+  hogar: [
+    {
+      id: 'cat_vivienda',
+      name: 'Vivienda & Servicios',
+      icon: 'Home',
+      items: [
+        { id: 'it_alquiler', name: 'Alquiler o Hipoteca', budgeted: 350000 },
+        { id: 'it_electricidad', name: 'Electricidad (ICE / CNFL)', budgeted: 35000 },
+        { id: 'it_agua', name: 'Agua (AyA / ESPH)', budgeted: 15000 },
+        { id: 'it_internet', name: 'Internet / Telefonía', budgeted: 30000 },
+      ]
+    },
+    {
+      id: 'cat_super',
+      name: 'Supermercado & Alimentación',
+      icon: 'ShoppingCart',
+      items: [
+        { id: 'it_super_mensual', name: 'Supermercado (Walmart / Automercado)', budgeted: 280000 },
+        { id: 'it_feria', name: 'Feria del Agricultor / Verduras', budgeted: 40000 },
+        { id: 'it_carniceria', name: 'Carnicería / Panadería', budgeted: 35000 },
+      ]
+    },
+    {
+      id: 'cat_transporte',
+      name: 'Transporte & Combustible',
+      icon: 'Car',
+      items: [
+        { id: 'it_gasolina', name: 'Gasolina', budgeted: 75000 },
+        { id: 'it_peajes', name: 'Peajes / Lavado / Mantenimiento', budgeted: 25000 },
+      ]
+    },
+    {
+      id: 'cat_salud',
+      name: 'Salud & Farmacia',
+      icon: 'HeartPulse',
+      items: [
+        { id: 'it_farmacia', name: 'Farmacia & Medicamentos', budgeted: 25000 },
+        { id: 'it_citas', name: 'Consultas Médicas', budgeted: 35000 },
+      ]
+    }
+  ],
+  viaje: [
+    {
+      id: 'cat_vuelos_hospedaje',
+      name: 'Vuelos & Hospedaje',
+      icon: 'Plane',
+      items: [
+        { id: 'it_tiquetes', name: 'Tiquetes Aéreos', budgeted: 850 },
+        { id: 'it_hotel', name: 'Hotel / Resort All Inclusive', budgeted: 1200 },
+        { id: 'it_seguro_viaje', name: 'Seguro Médico de Viaje', budgeted: 90 },
+      ]
+    },
+    {
+      id: 'cat_comida_viaje',
+      name: 'Comidas & Restaurantes en Viaje',
+      icon: 'Utensils',
+      items: [
+        { id: 'it_cenas', name: 'Cenas Especiales', budgeted: 300 },
+        { id: 'it_meriendas', name: 'Snacks, Bebidas & Cafés', budgeted: 150 },
+      ]
+    },
+    {
+      id: 'cat_tours',
+      name: 'Tours, Atracciones & Compras',
+      icon: 'Sparkles',
+      items: [
+        { id: 'it_tours_excursiones', name: 'Excursiones & Parques', budgeted: 350 },
+        { id: 'it_souvenirs', name: 'Compras & Recuerdos', budgeted: 200 },
+        { id: 'it_uber_viaje', name: 'Transporte local / Taxis', budgeted: 120 },
+      ]
+    }
+  ],
+  personal: [
+    {
+      id: 'cat_ocio_personal',
+      name: 'Salidas, Restaurantes & Ocio',
+      icon: 'Utensils',
+      items: [
+        { id: 'it_salidas', name: 'Cenas & Salidas', budgeted: 60000 },
+        { id: 'it_cafes', name: 'Cafeterías & Meriendas', budgeted: 20000 },
+        { id: 'it_pedidos', name: 'Uber Eats / Pedidos', budgeted: 35000 },
+      ]
+    },
+    {
+      id: 'cat_suscripciones',
+      name: 'Suscripciones Digitales',
+      icon: 'Tv',
+      items: [
+        { id: 'it_streaming', name: 'Netflix / Spotify / YouTube', budgeted: 20000 },
+      ]
+    },
+    {
+      id: 'cat_gustos',
+      name: 'Ropa & Cuidado Personal',
+      icon: 'ShoppingBag',
+      items: [
+        { id: 'it_ropa', name: 'Ropa & Calzado', budgeted: 40000 },
+        { id: 'it_barberia', name: 'Cuidado Personal / Barbería', budgeted: 20000 },
+      ]
+    }
+  ]
+};
+
+// Presupuestos iniciales de muestra
+export const DEFAULT_BUDGETS = [
+  {
+    id: 'bgt_hogar_actual',
+    name: 'Presupuesto Hogar',
+    month: new Date().toISOString().substring(0, 7),
+    currency: 'CRC',
+    icon: 'Home',
+    incomeEstimate: 1400000,
+    categories: JSON.parse(JSON.stringify(TEMPLATES.hogar))
+  },
+  {
+    id: 'bgt_viaje_cancun',
+    name: 'Viaje a Cancún',
+    month: new Date().toISOString().substring(0, 7),
+    currency: 'USD',
+    icon: 'Plane',
+    incomeEstimate: 3260,
+    categories: JSON.parse(JSON.stringify(TEMPLATES.viaje))
+  },
+  {
+    id: 'bgt_personal_kevin',
+    name: 'Gastos Personales',
+    month: new Date().toISOString().substring(0, 7),
+    currency: 'CRC',
+    icon: 'User',
+    incomeEstimate: 350000,
+    categories: JSON.parse(JSON.stringify(TEMPLATES.personal))
+  }
+];
+
+export const storage = {
+  // ---------------- AJUSTES Y WEBHOOK ----------------
+  getSettings() {
+    const settings = readJSON(SETTINGS_FILE, {
+      currency: 'CRC',
+      exchangeRate: 515,
+      activeBudgetId: 'bgt_hogar_actual',
+      applePayWebhookToken: 'whk_' + Math.random().toString(36).substring(2, 10),
+      emailImapConfig: {
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        user: '',
+        password: '',
+        lastSync: null
+      }
+    });
+
+    if (!settings.applePayWebhookToken) {
+      settings.applePayWebhookToken = 'whk_' + Math.random().toString(36).substring(2, 10);
+      writeJSON(SETTINGS_FILE, settings);
+    }
+    return settings;
+  },
+
+  saveSettings(settings) {
+    writeJSON(SETTINGS_FILE, settings);
+  },
+
+  getActiveBudgetId() {
+    const settings = this.getSettings();
+    return settings.activeBudgetId || 'bgt_hogar_actual';
+  },
+
+  setActiveBudgetId(budgetId) {
+    const settings = this.getSettings();
+    settings.activeBudgetId = budgetId;
+    this.saveSettings(settings);
+  },
+
+  // ---------------- FILTROS DE CORREO Y AUTOSYNC ----------------
+  getEmailFilters() {
+    const settings = this.getSettings();
+    if (!settings.emailFilters) {
+      settings.emailFilters = {
+        allowedSenders: [
+          'NotificacionBAC@baccredomatic.cr',
+          'notificaciones@bancobcr.com',
+          'alertas@bncr.fi.cr',
+          'notificaciones@davivienda.cr',
+          'servicioalcliente@promerica.fi.cr'
+        ],
+        subjectKeywords: [
+          'Notificación de transacción',
+          'Voucher Digital',
+          'Comprobante',
+          'Compra aprobada',
+          'Cargo en cuenta',
+          'Transferencia SINPE',
+          'Recibo de compra'
+        ],
+        autoSyncIntervalMinutes: 5,
+        autoSyncEnabled: true
+      };
+      this.saveSettings(settings);
+    }
+    return settings.emailFilters;
+  },
+
+  saveEmailFilters(filters) {
+    const settings = this.getSettings();
+    const current = this.getEmailFilters();
+    settings.emailFilters = {
+      ...current,
+      ...filters
+    };
+    this.saveSettings(settings);
+    return settings.emailFilters;
+  },
+
+  addAllowedSender(sender) {
+    const filters = this.getEmailFilters();
+    const clean = sender.trim();
+    if (clean && !filters.allowedSenders.some(s => s.toLowerCase() === clean.toLowerCase())) {
+      filters.allowedSenders.push(clean);
+      this.saveEmailFilters(filters);
+    }
+    return filters;
+  },
+
+  removeAllowedSender(sender) {
+    const filters = this.getEmailFilters();
+    filters.allowedSenders = filters.allowedSenders.filter(s => s.toLowerCase() !== sender.trim().toLowerCase());
+    this.saveEmailFilters(filters);
+    return filters;
+  },
+
+  addSubjectKeyword(keyword) {
+    const filters = this.getEmailFilters();
+    const clean = keyword.trim();
+    if (clean && !filters.subjectKeywords.some(k => k.toLowerCase() === clean.toLowerCase())) {
+      filters.subjectKeywords.push(clean);
+      this.saveEmailFilters(filters);
+    }
+    return filters;
+  },
+
+  removeSubjectKeyword(keyword) {
+    const filters = this.getEmailFilters();
+    filters.subjectKeywords = filters.subjectKeywords.filter(k => k.toLowerCase() !== keyword.trim().toLowerCase());
+    this.saveEmailFilters(filters);
+    return filters;
+  },
+
+  // ---------------- GESTIÓN DINÁMICA DE PRESUPUESTOS ----------------
+  getAllBudgets() {
+    const data = readJSON(BUDGETS_FILE, DEFAULT_BUDGETS);
+    if (!Array.isArray(data)) {
+      writeJSON(BUDGETS_FILE, DEFAULT_BUDGETS);
+      return DEFAULT_BUDGETS;
+    }
+    return data;
+  },
+
+  saveBudgets(budgets) {
+    writeJSON(BUDGETS_FILE, budgets);
+  },
+
+  getBudgetsByMonth(monthStr) {
+    const budgets = this.getAllBudgets();
+    if (!monthStr) return budgets;
+    return budgets.filter(b => b.month === monthStr || b.month === 'none');
+  },
+
+  getBudgetById(id) {
+    const budgets = this.getAllBudgets();
+    return budgets.find(b => b.id === id) || budgets[0];
+  },
+
+  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'hogar' }) {
+    const budgets = this.getAllBudgets();
+    const templateCats = TEMPLATES[template] ? JSON.parse(JSON.stringify(TEMPLATES[template])) : [];
+
+    const newBudget = {
+      id: 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      name: name.trim(),
+      month: month || new Date().toISOString().substring(0, 7),
+      currency: currency || 'CRC',
+      icon: icon || 'Folder',
+      incomeEstimate: Number(incomeEstimate) || 0,
+      createdAt: new Date().toISOString(),
+      categories: templateCats
+    };
+
+    budgets.push(newBudget);
+    this.saveBudgets(budgets);
+    this.setActiveBudgetId(newBudget.id);
+    return newBudget;
+  },
+
+  updateBudget(budgetId, updates) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      if (updates.name) budget.name = updates.name.trim();
+      if (updates.currency) budget.currency = updates.currency;
+      if (updates.icon) budget.icon = updates.icon;
+      if (updates.month) budget.month = updates.month;
+      if (updates.incomeEstimate !== undefined) budget.incomeEstimate = Number(updates.incomeEstimate) || 0;
+      this.saveBudgets(budgets);
+      return budget;
+    }
+    return null;
+  },
+
+  deleteBudget(budgetId) {
+    let budgets = this.getAllBudgets();
+    if (budgets.length <= 1) {
+      throw new Error('Debes mantener al menos un presupuesto activo.');
+    }
+    budgets = budgets.filter(b => b.id !== budgetId);
+    this.saveBudgets(budgets);
+    this.setActiveBudgetId(budgets[0].id);
+    return true;
+  },
+
+  cloneBudget(sourceBudgetId, targetMonth, newName) {
+    const budgets = this.getAllBudgets();
+    const source = budgets.find(b => b.id === sourceBudgetId);
+    if (!source) throw new Error('Presupuesto origen no encontrado');
+
+    const cloned = JSON.parse(JSON.stringify(source));
+    cloned.id = 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    cloned.name = newName || `${source.name} (${targetMonth})`;
+    cloned.month = targetMonth;
+    cloned.createdAt = new Date().toISOString();
+
+    budgets.push(cloned);
+    this.saveBudgets(budgets);
+    this.setActiveBudgetId(cloned.id);
+    return cloned;
+  },
+
+  // ---------------- CATEGORÍAS Y PARTIDAS DE UN PRESUPUESTO ----------------
+  addCategory(budgetId, name, icon = 'Folder') {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      const newCat = {
+        id: 'cat_' + Date.now(),
+        name: name.trim(),
+        icon: icon || 'Folder',
+        items: []
+      };
+      budget.categories.push(newCat);
+      this.saveBudgets(budgets);
+      return newCat;
+    }
+    return null;
+  },
+
+  deleteCategory(budgetId, categoryId) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      budget.categories = budget.categories.filter(c => c.id !== categoryId);
+      this.saveBudgets(budgets);
+      return true;
+    }
+    return false;
+  },
+
+  addBudgetItem(budgetId, categoryId, name, budgeted = 0) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      const cat = budget.categories.find(c => c.id === categoryId);
+      if (cat) {
+        const newItem = {
+          id: 'it_' + Date.now(),
+          name: name.trim(),
+          budgeted: Number(budgeted) || 0
+        };
+        cat.items.push(newItem);
+        this.saveBudgets(budgets);
+        return newItem;
+      }
+    }
+    return null;
+  },
+
+  updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      const cat = budget.categories.find(c => c.id === categoryId);
+      const item = cat?.items.find(i => i.id === itemId);
+      if (item) {
+        item.budgeted = Number(budgetedAmount) || 0;
+        this.saveBudgets(budgets);
+        return item;
+      }
+    }
+    return null;
+  },
+
+  deleteBudgetItem(budgetId, categoryId, itemId) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      const cat = budget.categories.find(c => c.id === categoryId);
+      if (cat) {
+        cat.items = cat.items.filter(i => i.id !== itemId);
+        this.saveBudgets(budgets);
+        return true;
+      }
+    }
+    return false;
+  },
+
+  updateIncome(budgetId, amount) {
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (budget) {
+      budget.incomeEstimate = Number(amount) || 0;
+      this.saveBudgets(budgets);
+      return true;
+    }
+    return false;
+  },
+
+  // ---------------- VOUCHERS Y COMPROBANTES ----------------
+  getVouchers() {
+    return readJSON(VOUCHERS_FILE, []);
+  },
+
+  saveVouchers(vouchers) {
+    writeJSON(VOUCHERS_FILE, vouchers);
+  },
+
+  addVoucher(voucher) {
+    const vouchers = this.getVouchers();
+    // Evitar duplicados por id o referencia
+    const existing = vouchers.find(v => 
+      (v.id && v.id === voucher.id) || 
+      (v.reference && voucher.reference && v.reference === voucher.reference && v.amount === voucher.amount)
+    );
+    if (existing) return existing;
+
+    const matchedRule = this.matchRule(voucher.merchant + ' ' + (voucher.rawSubject || '') + ' ' + (voucher.rawSnippet || ''));
+
+    const newVoucher = {
+      id: voucher.id || 'vouch_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+      date: voucher.date || new Date().toISOString(),
+      amount: Number(voucher.amount) || 0,
+      currency: voucher.currency || 'CRC',
+      merchant: voucher.merchant || 'Comercio',
+      bank: voucher.bank || 'Apple Pay / Banco',
+      source: voucher.source || 'manual', // 'apple_pay', 'email_imap', 'manual', 'demo'
+      reference: voucher.reference || 'REF-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      status: voucher.status || 'pending',
+      rawSubject: voucher.rawSubject || '',
+      rawSnippet: voucher.rawSnippet || '',
+      suggestedBudgetId: matchedRule ? matchedRule.budgetId : this.getActiveBudgetId(),
+      suggestedCategoryId: matchedRule ? matchedRule.categoryId : null,
+      suggestedCategoryName: matchedRule ? matchedRule.categoryName : null,
+      suggestedItemId: matchedRule ? matchedRule.itemId : null,
+      budgetId: voucher.budgetId || null,
+      categoryId: voucher.categoryId || null,
+      itemId: voucher.itemId || null,
+      month: voucher.month || (voucher.date ? voucher.date.substring(0, 7) : new Date().toISOString().substring(0, 7))
+    };
+
+    vouchers.unshift(newVoucher);
+    this.saveVouchers(vouchers);
+    return newVoucher;
+  },
+
+  classifyVoucher(voucherId, { budgetId, categoryId, itemId, createRule, ruleKeyword }) {
+    const vouchers = this.getVouchers();
+    const voucher = vouchers.find(v => v.id === voucherId);
+    if (!voucher) return null;
+
+    voucher.status = 'classified';
+    voucher.budgetId = budgetId;
+    voucher.categoryId = categoryId;
+    voucher.itemId = itemId || null;
+
+    if (createRule && ruleKeyword) {
+      const budget = this.getBudgetById(budgetId);
+      const cat = budget?.categories?.find(c => c.id === categoryId);
+      this.addRule({
+        keyword: ruleKeyword,
+        budgetId,
+        budgetName: budget?.name || 'Presupuesto',
+        categoryId,
+        categoryName: cat?.name || 'Categoría',
+        itemId: itemId || null
+      });
+    }
+
+    this.saveVouchers(vouchers);
+    return voucher;
+  },
+
+  dismissVoucher(voucherId) {
+    const vouchers = this.getVouchers();
+    const voucher = vouchers.find(v => v.id === voucherId);
+    if (voucher) {
+      voucher.status = 'dismissed';
+      this.saveVouchers(vouchers);
+      return voucher;
+    }
+    return null;
+  },
+
+  deleteVoucher(voucherId) {
+    let vouchers = this.getVouchers();
+    vouchers = vouchers.filter(v => v.id !== voucherId);
+    this.saveVouchers(vouchers);
+    return true;
+  },
+
+  // ---------------- REGLAS ----------------
+  getRules() {
+    return readJSON(RULES_FILE, [
+      { id: 'r1', keyword: 'walmart', categoryName: 'Supermercado & Alimentación' },
+      { id: 'r2', keyword: 'automercado', categoryName: 'Supermercado & Alimentación' },
+      { id: 'r3', keyword: 'uber', categoryName: 'Transporte / Salidas' },
+      { id: 'r4', keyword: 'kolbi', categoryName: 'Vivienda & Servicios' },
+      { id: 'r5', keyword: 'gasolinera', categoryName: 'Transporte & Combustible' },
+      { id: 'r6', keyword: 'hotel', categoryName: 'Vuelos & Hospedaje' }
+    ]);
+  },
+
+  saveRules(rules) {
+    writeJSON(RULES_FILE, rules);
+  },
+
+  addRule(rule) {
+    const rules = this.getRules();
+    const newRule = {
+      id: 'rule_' + Date.now(),
+      keyword: rule.keyword.toLowerCase().trim(),
+      budgetId: rule.budgetId || null,
+      budgetName: rule.budgetName || null,
+      categoryId: rule.categoryId,
+      categoryName: rule.categoryName,
+      itemId: rule.itemId || null,
+      createdAt: new Date().toISOString()
+    };
+    const filtered = rules.filter(r => r.keyword !== newRule.keyword);
+    filtered.unshift(newRule);
+    this.saveRules(filtered);
+    return newRule;
+  },
+
+  deleteRule(ruleId) {
+    const rules = this.getRules();
+    const filtered = rules.filter(r => r.id !== ruleId);
+    this.saveRules(filtered);
+    return true;
+  },
+
+  matchRule(text) {
+    if (!text) return null;
+    const lower = text.toLowerCase();
+    const rules = this.getRules();
+    for (const rule of rules) {
+      if (lower.includes(rule.keyword.toLowerCase())) {
+        return rule;
+      }
+    }
+    return null;
+  }
+};

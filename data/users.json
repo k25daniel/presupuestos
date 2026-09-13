@@ -1,0 +1,19 @@
+[
+  {
+    "id": "usr_kevin",
+    "email": "k25daniel@gmail.com",
+    "name": "Kevin Bagnarello",
+    "avatar": "👨‍💼",
+    "familyGroupId": "fam_bagnarello",
+    "role": "admin",
+    "picture": "https://lh3.googleusercontent.com/a/ACg8ocK0eWOiPFrRlNt7ypIsw-tOb7vNSteKX4hxQUpvjhw-NMrQvelHuQ=s96-c"
+  },
+  {
+    "id": "usr_esposa",
+    "email": "esposa@gmail.com",
+    "name": "Esposa",
+    "avatar": "👩‍💼",
+    "familyGroupId": "fam_bagnarello",
+    "role": "member"
+  }
+]

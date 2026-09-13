@@ -1,0 +1,302 @@
+const BASE_URL = '/api';
+
+export const api = {
+  // Presupuestos Dinámicos
+  async getBudgets(month = '') {
+    const res = await fetch(`${BASE_URL}/budgets?month=${month}`);
+    if (!res.ok) throw new Error('Error al obtener presupuestos');
+    return res.json();
+  },
+
+  async getBudget(id) {
+    const res = await fetch(`${BASE_URL}/budgets/${id}`);
+    if (!res.ok) throw new Error('Error al cargar presupuesto');
+    return res.json();
+  },
+
+  async setActiveBudget(budgetId) {
+    const res = await fetch(`${BASE_URL}/budgets/active`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ budgetId })
+    });
+    if (!res.ok) throw new Error('Error al establecer presupuesto activo');
+    return res.json();
+  },
+
+  async createBudget(payload) {
+    const res = await fetch(`${BASE_URL}/budgets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Error al crear presupuesto');
+    return res.json();
+  },
+
+  async updateBudget(id, payload) {
+    const res = await fetch(`${BASE_URL}/budgets/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Error al actualizar presupuesto');
+    return res.json();
+  },
+
+  async deleteBudget(id) {
+    const res = await fetch(`${BASE_URL}/budgets/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al eliminar presupuesto');
+    }
+    return res.json();
+  },
+
+  async cloneBudget(id, targetMonth, newName) {
+    const res = await fetch(`${BASE_URL}/budgets/${id}/clone`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetMonth, newName })
+    });
+    if (!res.ok) throw new Error('Error al duplicar presupuesto');
+    return res.json();
+  },
+
+  // Partidas y Categorías
+  async addCategory(budgetId, name, icon) {
+    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, icon })
+    });
+    if (!res.ok) throw new Error('Error al agregar categoría');
+    return res.json();
+  },
+
+  async deleteCategory(budgetId, catId) {
+    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category/${catId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Error al eliminar categoría');
+    return res.json();
+  },
+
+  async saveItem({ budgetId, categoryId, itemId, name, budgeted }) {
+    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/item`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categoryId, itemId, name, budgeted })
+    });
+    if (!res.ok) throw new Error('Error al guardar partida');
+    return res.json();
+  },
+
+  async deleteItem(budgetId, categoryId, itemId) {
+    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Error al eliminar partida');
+    return res.json();
+  },
+
+  async updateIncome(budgetId, amount) {
+    const res = await fetch(`${BASE_URL}/budgets/${budgetId}/income`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount })
+    });
+    if (!res.ok) throw new Error('Error al actualizar ingreso');
+    return res.json();
+  },
+
+  // Vouchers
+  async getVouchers(status = 'all', budgetId = '', month = '') {
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (budgetId) params.append('budgetId', budgetId);
+    if (month) params.append('month', month);
+    const res = await fetch(`${BASE_URL}/vouchers?${params.toString()}`);
+    if (!res.ok) throw new Error('Error al obtener comprobantes');
+    return res.json();
+  },
+
+  async classifyVoucher(payload) {
+    const res = await fetch(`${BASE_URL}/vouchers/classify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Error al clasificar comprobante');
+    return res.json();
+  },
+
+  async dismissVoucher(voucherId) {
+    const res = await fetch(`${BASE_URL}/vouchers/dismiss`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voucherId })
+    });
+    if (!res.ok) throw new Error('Error al descartar comprobante');
+    return res.json();
+  },
+
+  async deleteVoucher(voucherId) {
+    const res = await fetch(`${BASE_URL}/vouchers/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voucherId })
+    });
+    if (!res.ok) throw new Error('Error al eliminar comprobante');
+    return res.json();
+  },
+
+  async addManualVoucher(payload) {
+    const res = await fetch(`${BASE_URL}/vouchers/manual`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Error al registrar comprobante');
+    return res.json();
+  },
+
+  async seedDemoVouchers() {
+    const res = await fetch(`${BASE_URL}/vouchers/demo-seed`, {
+      method: 'POST'
+    });
+    if (!res.ok) throw new Error('Error al cargar datos de prueba');
+    return res.json();
+  },
+
+  // IMAP Directo y Apple Pay Settings
+  async getSettings() {
+    const res = await fetch(`${BASE_URL}/settings`);
+    if (!res.ok) throw new Error('Error al obtener ajustes');
+    return res.json();
+  },
+
+  async getEmailConfig() {
+    const res = await fetch(`${BASE_URL}/email/config`);
+    if (!res.ok) throw new Error('Error al obtener configuración de correo');
+    return res.json();
+  },
+
+  async saveEmailConfig(config) {
+    const res = await fetch(`${BASE_URL}/email/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config)
+    });
+    if (!res.ok) throw new Error('Error al guardar configuración de correo');
+    return res.json();
+  },
+
+  async testEmailConfig(config) {
+    const res = await fetch(`${BASE_URL}/email/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al probar conexión IMAP');
+    }
+    return res.json();
+  },
+
+  async syncEmail() {
+    const res = await fetch(`${BASE_URL}/email/sync`, {
+      method: 'POST'
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error sincronizando por IMAP');
+    }
+    return res.json();
+  },
+
+  // Filtros de Correo
+  async getEmailFilters() {
+    const res = await fetch(`${BASE_URL}/email/filters`);
+    if (!res.ok) throw new Error('Error al obtener filtros de correo');
+    return res.json();
+  },
+
+  async saveEmailFilters(filters) {
+    const res = await fetch(`${BASE_URL}/email/filters`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(filters)
+    });
+    if (!res.ok) throw new Error('Error al guardar filtros de correo');
+    return res.json();
+  },
+
+  async addAllowedSender(sender) {
+    const res = await fetch(`${BASE_URL}/email/filters/sender`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender })
+    });
+    if (!res.ok) throw new Error('Error al agregar remitente');
+    return res.json();
+  },
+
+  async removeAllowedSender(sender) {
+    const res = await fetch(`${BASE_URL}/email/filters/sender`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender })
+    });
+    if (!res.ok) throw new Error('Error al eliminar remitente');
+    return res.json();
+  },
+
+  async addSubjectKeyword(keyword) {
+    const res = await fetch(`${BASE_URL}/email/filters/keyword`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword })
+    });
+    if (!res.ok) throw new Error('Error al agregar palabra clave');
+    return res.json();
+  },
+
+  async removeSubjectKeyword(keyword) {
+    const res = await fetch(`${BASE_URL}/email/filters/keyword`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword })
+    });
+    if (!res.ok) throw new Error('Error al eliminar palabra clave');
+    return res.json();
+  },
+
+  // Reglas
+  async getRules() {
+    const res = await fetch(`${BASE_URL}/rules`);
+    if (!res.ok) throw new Error('Error al obtener reglas');
+    return res.json();
+  },
+
+  async addRule(rule) {
+    const res = await fetch(`${BASE_URL}/rules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rule)
+    });
+    if (!res.ok) throw new Error('Error al guardar regla');
+    return res.json();
+  },
+
+  async deleteRule(ruleId) {
+    const res = await fetch(`${BASE_URL}/rules/${ruleId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Error al eliminar regla');
+    return res.json();
+  }
+};
