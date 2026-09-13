@@ -31,7 +31,7 @@ export function CreateBudgetModal({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('CRC');
   const [selectedIcon, setSelectedIcon] = useState('Home');
-  const [template, setTemplate] = useState('hogar');
+  const [template, setTemplate] = useState('empty');
   const [incomeEstimate, setIncomeEstimate] = useState('');
   const [isProject, setIsProject] = useState(false);
 
@@ -94,13 +94,7 @@ export function CreateBudgetModal({
                 <select
                   className="select-input"
                   value={currency}
-                  onChange={(e) => {
-                    setCurrency(e.target.value);
-                    if (e.target.value === 'USD' && selectedIcon === 'Home') {
-                      setSelectedIcon('Plane');
-                      setTemplate('viaje');
-                    }
-                  }}
+                  onChange={(e) => setCurrency(e.target.value)}
                 >
                   <option value="CRC">Colones (₡ CRC)</option>
                   <option value="USD">Dólares ($ USD)</option>
@@ -157,10 +151,10 @@ export function CreateBudgetModal({
                 value={template}
                 onChange={(e) => setTemplate(e.target.value)}
               >
+                <option value="empty">📁 En blanco (crear mis categorías desde cero)</option>
                 <option value="hogar">🏠 Hogar (Vivienda, Supermercado, Transporte, Salud)</option>
                 <option value="viaje">✈️ Viaje (Vuelos & Hospedaje, Comidas en Viaje, Tours & Compras)</option>
                 <option value="personal">👤 Personal (Restaurantes, Ocio, Suscripciones, Ropa)</option>
-                <option value="empty">📁 En blanco (crear mis categorías desde cero)</option>
               </select>
             </div>
 

@@ -118,6 +118,28 @@ export function BudgetTable({
         </button>
       </div>
 
+      {/* Estado vacío cuando no hay categorías */}
+      {categories.length === 0 && (
+        <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', margin: '20px 0', border: '1px dashed rgba(255,255,255,0.15)' }}>
+          <Folder size={44} style={{ color: 'var(--text-muted)', marginBottom: '12px', opacity: 0.6 }} />
+          <h4 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
+            Presupuesto en Blanco
+          </h4>
+          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '440px', margin: '0 auto 20px auto', lineHeight: 1.5 }}>
+            Este presupuesto no tiene categorías todavía. Comienza creando una categoría para organizar y registrar tus partidas y gastos.
+          </p>
+          <button 
+            type="button"
+            className="btn btn-primary"
+            style={{ padding: '10px 22px', fontSize: '0.92rem' }}
+            onClick={() => setShowAddCategoryModal(true)}
+          >
+            <FolderPlus size={16} />
+            <span>Agregar Primera Categoría</span>
+          </button>
+        </div>
+      )}
+
       {/* Lista de Categorías */}
       {categories.map((category) => {
         const IconComponent = ICON_MAP[category.icon] || Folder;

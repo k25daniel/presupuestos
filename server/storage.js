@@ -323,9 +323,9 @@ export const storage = {
     return budgets.find(b => b.id === id) || budgets[0];
   },
 
-  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'hogar', userId }) {
+  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', userId }) {
     const budgets = this.getAllBudgets();
-    const templateCats = TEMPLATES[template] ? JSON.parse(JSON.stringify(TEMPLATES[template])) : [];
+    const templateCats = (template && TEMPLATES[template]) ? JSON.parse(JSON.stringify(TEMPLATES[template])) : [];
 
     const newBudget = {
       id: 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
