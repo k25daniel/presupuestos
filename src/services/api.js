@@ -377,5 +377,18 @@ export const api = {
     } catch (e) {
       return { clientId: '' };
     }
+  },
+
+  async changePin(currentPin, newPin) {
+    const res = await fetch(`${BASE_URL}/auth/change-pin`, {
+      method: 'POST',
+      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ currentPin, newPin })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al cambiar PIN');
+    }
+    return res.json();
   }
 };

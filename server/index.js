@@ -39,44 +39,53 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
-  const { email, name, picture, userId, role, familyGroupId } = req.body;
+  const { email, pin, password } = req.body;
 
-  // 1. Login directo por ID de usuario registrado (ej: switch familiar rápido)
-  if (userId) {
-    const existing = storage.getUserById(userId);
-    if (existing) {
-      storage.setActiveSessionUserId(existing.id);
-      return res.json({ success: true, user: existing });
-    }
+  if (!email) {
+    return res.status(400).json({ error: 'Debes ingresar tu correo de Gmail' });
   }
 
-  // 2. Login por correo de Gmail
-  if (email) {
-    const cleanEmail = email.toLowerCase().trim();
-    let user = storage.getUserByEmail(cleanEmail);
-    if (!user) {
-      // Auto-registro para usuarios de la familia con cuenta Gmail
-      const isKevin = cleanEmail.includes('k25daniel') || cleanEmail.includes('kevin');
-      user = storage.saveUser({
-        id: 'usr_' + Date.now(),
-        email: cleanEmail,
-        name: name || (isKevin ? 'Kevin Bagnarello' : cleanEmail.split('@')[0]),
-        avatar: isKevin ? '👨‍💼' : '👩‍💼',
-        picture: picture || null,
-        role: role || (isKevin ? 'admin' : 'member'),
-        familyGroupId: familyGroupId || 'fam_bagnarello'
-      });
-    } else {
-      if (picture && !user.picture) user.picture = picture;
-      if (name && user.name === user.email) user.name = name;
-      storage.saveUser(user);
-    }
+  const cleanEmail = email.toLowerCase().trim();
+  const inputSecret = (pin || password || '').toString().trim();
 
-    storage.setActiveSessionUserId(user.id);
-    return res.json({ success: true, user });
+  const user = storage.getUserByEmail(cleanEmail);
+
+  if (!user) {
+    return res.status(401).json({ error: 'Usuario no autorizado. Solo miembros autorizados de la familia pueden acceder.' });
   }
 
-  res.status(400).json({ error: 'Debes proporcionar un correo o ID de usuario' });
+  // Validar PIN o Contraseña
+  const userSecret = (user.pin || user.password || '1234').toString().trim();
+  if (inputSecret !== userSecret) {
+    return res.status(401).json({ error: 'PIN o contraseña incorrecto' });
+  }
+
+  storage.setActiveSessionUserId(user.id);
+  return res.json({ success: true, user });
+});
+
+app.post('/api/auth/change-pin', (req, res) => {
+  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
+  const { currentPin, newPin } = req.body;
+
+  if (!newPin || newPin.length < 4) {
+    return res.status(400).json({ error: 'El nuevo PIN debe tener al menos 4 dígitos' });
+  }
+
+  const user = storage.getUserById(userId);
+  if (!user) {
+    return res.status(404).json({ error: 'Usuario no encontrado' });
+  }
+
+  const validSecret = (user.pin || user.password || '1234').toString().trim();
+  if (currentPin && currentPin.toString().trim() !== validSecret) {
+    return res.status(401).json({ error: 'El PIN actual no es correcto' });
+  }
+
+  user.pin = newPin.toString().trim();
+  storage.saveUser(user);
+
+  res.json({ success: true, message: 'PIN actualizado exitosamente' });
 });
 
 app.post('/api/auth/logout', (req, res) => {
