@@ -38,12 +38,6 @@ app.get('/api/auth/me', (req, res) => {
   res.json({ user });
 });
 
-app.post('/api/auth/login', (req, res) => {
-  const { email, pin, password } = req.body;
-
-  if (!email) {
-    return res.status(400).json({ error: 'Debes ingresar tu correo de Gmail' });
-
 app.post('/api/auth/register', (req, res) => {
   const { email, pin, name } = req.body;
   if (!email || !pin) {
@@ -69,6 +63,11 @@ app.post('/api/auth/register', (req, res) => {
   res.json({ success: true, user });
 });
 
+app.post('/api/auth/login', (req, res) => {
+  const { email, pin, password } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Debes ingresar tu correo de Gmail' });
   }
 
   const cleanEmail = email.toLowerCase().trim();
