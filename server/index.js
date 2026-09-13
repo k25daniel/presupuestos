@@ -27,7 +27,10 @@ app.use((req, res, next) => {
 
 // ---------------- AUTH & USUARIOS GMAIL ----------------
 app.get('/api/auth/me', (req, res) => {
-  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
+  const userId = req.headers['x-user-id'];
+  if (!userId) {
+    return res.status(401).json({ error: 'No autenticado' });
+  }
   const user = storage.getUserById(userId);
   if (!user) {
     return res.status(401).json({ error: 'No autenticado' });

@@ -336,91 +336,61 @@ export function Navbar({
           <span>Apple Pay / Correo</span>
         </button>
 
-        {/* Perfil de Usuario Gmail y Logout */}
+        {/* Perfil de Usuario Gmail y Botón Directo de Cerrar Sesión */}
         {currentUser && (
-          <div ref={userDropdownRef} style={{ position: 'relative' }}>
-            <button
-              className="btn btn-secondary"
-              onClick={() => setShowUserDropdown(!showUserDropdown)}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '4px', borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: '12px' }}>
+            {/* Pill de Usuario */}
+            <div
               style={{
-                padding: '5px 10px',
-                borderRadius: '9999px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-full)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
                 background: 'rgba(255, 255, 255, 0.05)',
                 border: '1px solid var(--border-subtle)'
               }}
-              title={`Sesión iniciada como ${currentUser.name} (${currentUser.email})`}
+              title={`Conectado como ${currentUser.name} (${currentUser.email})`}
             >
               {currentUser.picture ? (
                 <img
                   src={currentUser.picture}
                   alt={currentUser.name}
-                  style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
+                  style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover' }}
                 />
               ) : (
                 <span style={{ fontSize: '1rem' }}>{currentUser.avatar || '👨‍💼'}</span>
               )}
-              <span style={{ fontSize: '0.82rem', fontWeight: 600, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {currentUser.name ? currentUser.name.split(' ')[0] : 'Usuario'}
-              </span>
-              <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
-            </button>
-
-            {/* Menú desplegable de usuario */}
-            {showUserDropdown && (
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                width: '240px',
-                background: '#131b2e',
-                border: '1px solid var(--border-highlight)',
-                borderRadius: 'var(--radius-md)',
-                boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
-                zIndex: 1000,
-                padding: '12px'
-              }}>
-                <div style={{ paddingBottom: '10px', borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: '8px' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                    {currentUser.name}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', wordBreak: 'break-all' }}>
-                    {currentUser.email}
-                  </div>
-                  <div style={{ marginTop: '6px', display: 'inline-block', fontSize: '0.68rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--accent-emerald)' }}>
-                    {currentUser.role === 'admin' ? '🛡️ Administrador' : '👤 Miembro Familiar'}
-                  </div>
-                </div>
-
-                {onSwitchUser && (
-                  <button
-                    onClick={() => {
-                      setShowUserDropdown(false);
-                      onSwitchUser();
-                    }}
-                    className="btn-ghost"
-                    style={{ width: '100%', justifyContent: 'flex-start', padding: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}
-                  >
-                    <Users size={14} />
-                    <span>Cambiar Perfil</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={() => {
-                    setShowUserDropdown(false);
-                    onLogout();
-                  }}
-                  className="btn-ghost"
-                  style={{ width: '100%', justifyContent: 'flex-start', padding: '8px', fontSize: '0.8rem', color: '#fb7185' }}
-                >
-                  <LogOut size={14} />
-                  <span>Cerrar Sesión</span>
-                </button>
+              <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', lineHeight: 1.1 }}>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {currentUser.name ? currentUser.name.split(' ')[0] : 'Usuario'}
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--accent-cyan)' }}>
+                  {currentUser.email ? currentUser.email.split('@')[0] : ''}
+                </span>
               </div>
-            )}
+            </div>
+
+            {/* Botón Visible y Destacado de Cerrar Sesión */}
+            <button
+              className="btn btn-secondary"
+              onClick={onLogout}
+              title="Cerrar sesión de Gmail"
+              style={{
+                color: '#fb7185',
+                borderColor: 'rgba(244, 63, 94, 0.35)',
+                background: 'rgba(244, 63, 94, 0.08)',
+                padding: '8px 14px',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <LogOut size={15} />
+              <span>Cerrar Sesión</span>
+            </button>
           </div>
         )}
       </div>
