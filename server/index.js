@@ -18,6 +18,86 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
+// Middleware de sesión/usuario
+app.use((req, res, next) => {
+  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
+  req.user = storage.getUserById(userId) || storage.getUserById('usr_kevin');
+  next();
+});
+
+// ---------------- AUTH & USUARIOS GMAIL ----------------
+app.get('/api/auth/me', (req, res) => {
+  const userId = req.headers['x-user-id'] || storage.getActiveSessionUserId();
+  const user = storage.getUserById(userId);
+  if (!user) {
+    return res.status(401).json({ error: 'No autenticado' });
+  }
+  res.json({ user });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, name, picture, userId, role, familyGroupId } = req.body;
+
+  // 1. Login directo por ID de usuario registrado (ej: switch familiar rápido)
+  if (userId) {
+    const existing = storage.getUserById(userId);
+    if (existing) {
+      storage.setActiveSessionUserId(existing.id);
+      return res.json({ success: true, user: existing });
+    }
+  }
+
+  // 2. Login por correo de Gmail
+  if (email) {
+    const cleanEmail = email.toLowerCase().trim();
+    let user = storage.getUserByEmail(cleanEmail);
+    if (!user) {
+      // Auto-registro para usuarios de la familia con cuenta Gmail
+      const isKevin = cleanEmail.includes('k25daniel') || cleanEmail.includes('kevin');
+      user = storage.saveUser({
+        id: 'usr_' + Date.now(),
+        email: cleanEmail,
+        name: name || (isKevin ? 'Kevin Bagnarello' : cleanEmail.split('@')[0]),
+        avatar: isKevin ? '👨‍💼' : '👩‍💼',
+        picture: picture || null,
+        role: role || (isKevin ? 'admin' : 'member'),
+        familyGroupId: familyGroupId || 'fam_bagnarello'
+      });
+    } else {
+      if (picture && !user.picture) user.picture = picture;
+      if (name && user.name === user.email) user.name = name;
+      storage.saveUser(user);
+    }
+
+    storage.setActiveSessionUserId(user.id);
+    return res.json({ success: true, user });
+  }
+
+  res.status(400).json({ error: 'Debes proporcionar un correo o ID de usuario' });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  res.json({ success: true, message: 'Sesión cerrada correctamente' });
+});
+
+app.get('/api/auth/family-members', (req, res) => {
+  const users = storage.getUsers();
+  res.json(users);
+});
+
+app.get('/api/auth/google-client-id', (req, res) => {
+  try {
+    const credPath = path.join(__dirname, '..', 'data', 'credentials.json');
+    if (fs.existsSync(credPath)) {
+      const creds = JSON.parse(fs.readFileSync(credPath, 'utf-8'));
+      return res.json({ clientId: creds.clientId || '' });
+    }
+  } catch (e) {
+    console.error('Error reading google client id:', e);
+  }
+  res.json({ clientId: '1088321946301-8a9huo7astcriftg9ikr4u1nh86kv9ob.apps.googleusercontent.com' });
+});
+
 // Helper para calcular gastos reales de un presupuesto a partir de vouchers clasificados
 function computeEnrichedBudget(budget) {
   if (!budget) return null;

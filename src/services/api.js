@@ -1,5 +1,25 @@
 const BASE_URL = '/api';
 
+function getStoredUserId() {
+  try {
+    const saved = localStorage.getItem('budget_app_user');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return parsed.id || '';
+    }
+  } catch (e) {}
+  return '';
+}
+
+function defaultHeaders(customHeaders = {}) {
+  const headers = { ...customHeaders };
+  const uid = getStoredUserId();
+  if (uid) {
+    headers['x-user-id'] = uid;
+  }
+  return headers;
+}
+
 export const api = {
   // Presupuestos Dinámicos
   async getBudgets(month = '') {
@@ -298,5 +318,64 @@ export const api = {
     });
     if (!res.ok) throw new Error('Error al eliminar regla');
     return res.json();
+  },
+
+  // ---------------- AUTENTICACIÓN GMAIL ----------------
+  async getCurrentUser() {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/me`, {
+        headers: defaultHeaders()
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.user;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  async login(payload) {
+    const res = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al iniciar sesión');
+    }
+    const data = await res.json();
+    if (data.user) {
+      localStorage.setItem('budget_app_user', JSON.stringify(data.user));
+    }
+    return data.user;
+  },
+
+  async logout() {
+    try {
+      await fetch(`${BASE_URL}/auth/logout`, { method: 'POST', headers: defaultHeaders() });
+    } catch (e) {}
+    localStorage.removeItem('budget_app_user');
+    return true;
+  },
+
+  async getFamilyMembers() {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/family-members`);
+      if (!res.ok) return [];
+      return res.json();
+    } catch (e) {
+      return [];
+    }
+  },
+
+  async getGoogleClientId() {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/google-client-id`);
+      if (!res.ok) return { clientId: '' };
+      return res.json();
+    } catch (e) {
+      return { clientId: '' };
+    }
   }
 };

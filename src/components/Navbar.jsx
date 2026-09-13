@@ -18,7 +18,10 @@ import {
   ShoppingCart,
   Car,
   Hammer,
-  Gift
+  Gift,
+  LogOut,
+  Users,
+  Shield
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -49,9 +52,14 @@ export function Navbar({
   onOpenRules,
   onOpenConnectSources,
   onOpenAddExpense,
+  currentUser,
+  onLogout,
+  onSwitchUser
 }) {
   const [showBudgetDropdown, setShowBudgetDropdown] = useState(false);
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
   const dropdownRef = useRef(null);
+  const userDropdownRef = useRef(null);
 
   const [yearStr, monthStr] = currentMonth.split('-');
   const year = parseInt(yearStr, 10);
@@ -70,15 +78,19 @@ export function Navbar({
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setShowBudgetDropdown(false);
       }
+      if (userDropdownRef.current && !userDropdownRef.current.contains(event.target)) {
+        setShowUserDropdown(false);
+      }
     };
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setShowBudgetDropdown(false);
+        setShowUserDropdown(false);
       }
     };
 
-    if (showBudgetDropdown) {
+    if (showBudgetDropdown || showUserDropdown) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -86,7 +98,7 @@ export function Navbar({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showBudgetDropdown]);
+  }, [showBudgetDropdown, showUserDropdown]);
 
   const handlePrevMonth = () => {
     let newYear = year;
@@ -323,6 +335,94 @@ export function Navbar({
           <Smartphone size={16} style={{ color: 'var(--accent-emerald-light)' }} />
           <span>Apple Pay / Correo</span>
         </button>
+
+        {/* Perfil de Usuario Gmail y Logout */}
+        {currentUser && (
+          <div ref={userDropdownRef} style={{ position: 'relative' }}>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setShowUserDropdown(!showUserDropdown)}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '9999px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid var(--border-subtle)'
+              }}
+              title={`Sesión iniciada como ${currentUser.name} (${currentUser.email})`}
+            >
+              {currentUser.picture ? (
+                <img
+                  src={currentUser.picture}
+                  alt={currentUser.name}
+                  style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
+                />
+              ) : (
+                <span style={{ fontSize: '1rem' }}>{currentUser.avatar || '👨‍💼'}</span>
+              )}
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {currentUser.name ? currentUser.name.split(' ')[0] : 'Usuario'}
+              </span>
+              <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
+            </button>
+
+            {/* Menú desplegable de usuario */}
+            {showUserDropdown && (
+              <div style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: '240px',
+                background: '#131b2e',
+                border: '1px solid var(--border-highlight)',
+                borderRadius: 'var(--radius-md)',
+                boxShadow: '0 16px 40px rgba(0,0,0,0.6)',
+                zIndex: 1000,
+                padding: '12px'
+              }}>
+                <div style={{ paddingBottom: '10px', borderBottom: '1px solid rgba(255,255,255,0.08)', marginBottom: '8px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                    {currentUser.name}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)', wordBreak: 'break-all' }}>
+                    {currentUser.email}
+                  </div>
+                  <div style={{ marginTop: '6px', display: 'inline-block', fontSize: '0.68rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--accent-emerald)' }}>
+                    {currentUser.role === 'admin' ? '🛡️ Administrador' : '👤 Miembro Familiar'}
+                  </div>
+                </div>
+
+                {onSwitchUser && (
+                  <button
+                    onClick={() => {
+                      setShowUserDropdown(false);
+                      onSwitchUser();
+                    }}
+                    className="btn-ghost"
+                    style={{ width: '100%', justifyContent: 'flex-start', padding: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}
+                  >
+                    <Users size={14} />
+                    <span>Cambiar Perfil</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    setShowUserDropdown(false);
+                    onLogout();
+                  }}
+                  className="btn-ghost"
+                  style={{ width: '100%', justifyContent: 'flex-start', padding: '8px', fontSize: '0.8rem', color: '#fb7185' }}
+                >
+                  <LogOut size={14} />
+                  <span>Cerrar Sesión</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

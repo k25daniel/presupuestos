@@ -9,6 +9,7 @@ import { RulesManagerModal } from './components/RulesManagerModal';
 import { ConnectSourcesModal } from './components/ConnectSourcesModal';
 import { CreateBudgetModal } from './components/CreateBudgetModal';
 import { AddExpenseModal } from './components/AddExpenseModal';
+import { LoginScreen } from './components/LoginScreen';
 import { Loader2 } from 'lucide-react';
 
 export function App() {
@@ -23,6 +24,17 @@ export function App() {
   const [rules, setRules] = useState([]);
   const [settings, setSettings] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Estado de Autenticación de Usuario (Gmail)
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('budget_app_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+  const [authChecking, setAuthChecking] = useState(true);
 
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
@@ -55,8 +67,43 @@ export function App() {
   }, [currentMonth]);
 
   useEffect(() => {
+    async function checkAuth() {
+      try {
+        const user = await api.getCurrentUser();
+        if (user) {
+          setCurrentUser(user);
+          localStorage.setItem('budget_app_user', JSON.stringify(user));
+        } else if (!localStorage.getItem('budget_app_user')) {
+          setCurrentUser(null);
+        }
+      } catch (err) {
+        console.warn('Error verificando usuario activo:', err);
+      } finally {
+        setAuthChecking(false);
+      }
+    }
+    checkAuth();
+  }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      loadData();
+    }
+  }, [loadData, currentUser]);
+
+  const handleLoginSuccess = (user) => {
+    setCurrentUser(user);
     loadData();
-  }, [loadData]);
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    setCurrentUser(null);
+  };
+
+  const handleSwitchUser = () => {
+    setCurrentUser(null);
+  };
 
   const activeBudget = budgets.find(b => b.id === activeBudgetId) || budgets[0];
 
@@ -231,6 +278,19 @@ export function App() {
     setRules(updated);
   };
 
+  if (authChecking) {
+    return (
+      <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-emerald)' }}>
+        <Loader2 className="animate-spin" size={40} />
+      </div>
+    );
+  }
+
+  // Si no está autenticado, mostrar pantalla de Login con Gmail
+  if (!currentUser) {
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+  }
+
   if (isLoading && budgets.length === 0) {
     return (
       <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-emerald)' }}>
@@ -243,7 +303,7 @@ export function App() {
 
   return (
     <div className="app-container">
-      {/* Barra de Navegación con Selector Dinámico de Presupuestos */}
+      {/* Barra de Navegación con Selector Dinámico de Presupuestos y Perfil */}
       <Navbar
         currentMonth={currentMonth}
         onMonthChange={setCurrentMonth}
@@ -256,6 +316,9 @@ export function App() {
         onOpenRules={() => setShowRulesModal(true)}
         onOpenConnectSources={() => setShowConnectSourcesModal(true)}
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        onSwitchUser={handleSwitchUser}
       />
 
       {/* Pestañas de Presupuestos Activos (Sin vista consolidada) */}

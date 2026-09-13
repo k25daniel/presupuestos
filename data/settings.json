@@ -6,7 +6,7 @@
     "userEmail": "",
     "lastSync": null
   },
-  "activeUserId": "usr_kevin",
+  "activeUserId": "usr_1789328930984",
   "applePayWebhookToken": "whk_x1xovszf",
   "activeBudgetId": "bgt_hogar_actual",
   "emailImapConfig": {
@@ -15,7 +15,7 @@
     "secure": true,
     "user": "k25daniel@gmail.com",
     "password": "wzvinhpejwbnrtqi",
-    "lastSync": "2026-09-13T19:17:20.320Z"
+    "lastSync": "2026-09-13T19:47:04.638Z"
   },
   "emailFilters": {
     "allowedSenders": [

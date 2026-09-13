@@ -14,6 +14,7 @@ const BUDGETS_FILE = path.join(DATA_DIR, 'budgets.json');
 const VOUCHERS_FILE = path.join(DATA_DIR, 'vouchers.json');
 const RULES_FILE = path.join(DATA_DIR, 'rules.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
 function readJSON(file, defaultValue) {
   try {
@@ -607,5 +608,79 @@ export const storage = {
       }
     }
     return null;
+  },
+
+  // ---------------- USUARIOS Y AUTENTICACIÓN ----------------
+  getUsers() {
+    return readJSON(USERS_FILE, [
+      {
+        id: 'usr_kevin',
+        email: 'k25daniel@gmail.com',
+        name: 'Kevin Bagnarello',
+        avatar: '👨‍💼',
+        familyGroupId: 'fam_bagnarello',
+        role: 'admin',
+        picture: 'https://lh3.googleusercontent.com/a/ACg8ocK0eWOiPFrRlNt7ypIsw-tOb7vNSteKX4hxQUpvjhw-NMrQvelHuQ=s96-c'
+      },
+      {
+        id: 'usr_esposa',
+        email: 'esposa@gmail.com',
+        name: 'Esposa',
+        avatar: '👩‍💼',
+        familyGroupId: 'fam_bagnarello',
+        role: 'member'
+      }
+    ]);
+  },
+
+  getUserById(id) {
+    if (!id) return null;
+    const users = this.getUsers();
+    return users.find(u => u.id === id) || null;
+  },
+
+  getUserByEmail(email) {
+    if (!email) return null;
+    const normalized = email.toLowerCase().trim();
+    const users = this.getUsers();
+    return users.find(u => u.email.toLowerCase().trim() === normalized) || null;
+  },
+
+  saveUser(userData) {
+    const users = this.getUsers();
+    const email = (userData.email || '').toLowerCase().trim();
+    let user = users.find(u => u.email.toLowerCase().trim() === email || u.id === userData.id);
+
+    if (user) {
+      Object.assign(user, userData);
+    } else {
+      user = {
+        id: userData.id || 'usr_' + Date.now(),
+        email,
+        name: userData.name || email.split('@')[0],
+        avatar: userData.avatar || '👤',
+        familyGroupId: userData.familyGroupId || 'fam_bagnarello',
+        role: userData.role || 'member',
+        picture: userData.picture || null,
+        createdAt: new Date().toISOString(),
+        ...userData
+      };
+      users.push(user);
+    }
+
+    writeJSON(USERS_FILE, users);
+    return user;
+  },
+
+  getActiveSessionUserId() {
+    const settings = this.getSettings();
+    return settings.activeUserId || 'usr_kevin';
+  },
+
+  setActiveSessionUserId(userId) {
+    const settings = this.getSettings();
+    settings.activeUserId = userId;
+    this.saveSettings(settings);
+    return userId;
   }
 };
