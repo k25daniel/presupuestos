@@ -11,7 +11,7 @@ import { CreateBudgetModal } from './components/CreateBudgetModal';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePinModal } from './components/ChangePinModal';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Wallet, Plus } from 'lucide-react';
 
 export function App() {
   const [currentMonth, setCurrentMonth] = useState(() => {
