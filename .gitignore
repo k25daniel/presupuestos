@@ -4,3 +4,6 @@ dist/
 *.log
 .env
 .env.local
+serviceAccountKey.json
+*firebase-adminsdk*.json
+data/
