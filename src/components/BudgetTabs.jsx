@@ -17,7 +17,19 @@ export function BudgetTabs({
   onDeleteBudget
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
+    <div 
+      className="budget-tabs-container"
+      style={{ 
+        display: 'flex', 
+        alignItems: 'center', 
+        gap: '10px', 
+        marginBottom: '20px', 
+        overflowX: 'auto', 
+        flexWrap: 'nowrap',
+        paddingBottom: '6px',
+        WebkitOverflowScrolling: 'touch'
+      }}
+    >
       {budgets.map((b) => {
         const isActive = b.id === activeBudgetId;
         const sym = b.currency === 'USD' ? '$' : '₡';
@@ -38,7 +50,9 @@ export function BudgetTabs({
               color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
-              boxShadow: isActive ? 'var(--shadow-glow-emerald)' : 'none'
+              boxShadow: isActive ? 'var(--shadow-glow-emerald)' : 'none',
+              flexShrink: 0,
+              whiteSpace: 'nowrap'
             }}
           >
             <div style={{
@@ -85,13 +99,16 @@ export function BudgetTabs({
 
       {/* Botón para añadir nuevo presupuesto */}
       <button
+        type="button"
         className="btn btn-secondary"
         onClick={onOpenCreateBudget}
         style={{
           padding: '10px 16px',
           borderStyle: 'dashed',
           borderColor: 'var(--border-highlight)',
-          fontSize: '0.85rem'
+          fontSize: '0.85rem',
+          flexShrink: 0,
+          whiteSpace: 'nowrap'
         }}
       >
         <Plus size={16} style={{ color: 'var(--accent-emerald)' }} />
