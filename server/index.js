@@ -7,6 +7,7 @@ import { storage } from './storage.js';
 import { imapService } from './imapService.js';
 import { parseVoucherContent } from './voucherParser.js';
 import { autoSyncWorker } from './autoSyncWorker.js';
+import { hashPassword, verifyPassword, needsRehash } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,7 +36,10 @@ app.get('/api/auth/me', (req, res) => {
   if (!user) {
     return res.status(401).json({ error: 'No autenticado' });
   }
-  res.json({ user });
+  const safeUser = { ...user };
+  delete safeUser.pin;
+  delete safeUser.password;
+  res.json({ user: safeUser });
 });
 
 app.post('/api/auth/register', (req, res) => {
@@ -53,14 +57,18 @@ app.post('/api/auth/register', (req, res) => {
     id: 'usr_' + Date.now().toString(36),
     name: name || email.split('@')[0],
     email: cleanEmail,
-    pin: pin.toString().trim(),
+    pin: hashPassword(pin),
     role: 'user',
-    activeBudgetId: null
+    activeBudgetId: null,
+    createdAt: new Date().toISOString()
   };
   storage.saveUser(user);
   
   storage.setActiveSessionUserId(user.id);
-  res.json({ success: true, user });
+  const safeUser = { ...user };
+  delete safeUser.pin;
+  delete safeUser.password;
+  res.json({ success: true, user: safeUser });
 });
 
 app.post('/api/auth/login', (req, res) => {
@@ -79,14 +87,25 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Usuario no autorizado. Solo miembros autorizados de la familia pueden acceder.' });
   }
 
-  // Validar PIN o Contraseña
+  // Validar PIN o Contraseña con hashing seguro y comparación timing-safe
   const userSecret = (user.pin || user.password || '1234').toString().trim();
-  if (inputSecret !== userSecret) {
+  const isValid = verifyPassword(inputSecret, userSecret);
+  if (!isValid) {
     return res.status(401).json({ error: 'PIN o contraseña incorrecto' });
   }
 
+  // Si la contraseña aún no estaba encriptada con Scrypt, migrarla automáticamente
+  if (needsRehash(user.pin || user.password)) {
+    user.pin = hashPassword(inputSecret);
+    delete user.password;
+    storage.saveUser(user);
+  }
+
   storage.setActiveSessionUserId(user.id);
-  return res.json({ success: true, user });
+  const safeUser = { ...user };
+  delete safeUser.pin;
+  delete safeUser.password;
+  return res.json({ success: true, user: safeUser });
 });
 
 app.post('/api/auth/change-pin', (req, res) => {
@@ -103,14 +122,16 @@ app.post('/api/auth/change-pin', (req, res) => {
   }
 
   const validSecret = (user.pin || user.password || '1234').toString().trim();
-  if (currentPin && currentPin.toString().trim() !== validSecret) {
+  const isValid = verifyPassword(currentPin, validSecret);
+  if (!isValid) {
     return res.status(401).json({ error: 'El PIN actual no es correcto' });
   }
 
-  user.pin = newPin.toString().trim();
+  user.pin = hashPassword(newPin);
+  delete user.password;
   storage.saveUser(user);
 
-  res.json({ success: true, message: 'PIN actualizado exitosamente' });
+  res.json({ success: true, message: 'PIN actualizado y encriptado exitosamente' });
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -118,7 +139,10 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 app.get('/api/auth/family-members', (req, res) => {
-  const users = storage.getUsers();
+  const users = storage.getUsers().map(u => {
+    const { pin, password, ...safe } = u;
+    return safe;
+  });
   res.json(users);
 });
 
@@ -697,15 +721,12 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-storage.init().then(() => {
-  app.listen(PORT, () => {
-    console.log(`✓ Servidor de Presupuestos Dinámicos corriendo en http://localhost:${PORT}`);
-    autoSyncWorker.start();
-  });
-}).catch(err => {
-  console.error('Error durante la inicialización de storage:', err);
-  app.listen(PORT, () => {
-    console.log(`✓ Servidor corriendo con almacenamiento fallback en http://localhost:${PORT}`);
-    autoSyncWorker.start();
+// Iniciar el servidor web de inmediato y escuchar en todas las interfaces de red (0.0.0.0)
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`✓ Servidor de Presupuestos Dinámicos escuchando en http://0.0.0.0:${PORT}`);
+  autoSyncWorker.start();
+  // Sincronizar Firestore en segundo plano sin bloquear peticiones web entrantes
+  storage.init().catch(err => {
+    console.warn('Advertencia inicializando Firestore:', err.message);
   });
 });

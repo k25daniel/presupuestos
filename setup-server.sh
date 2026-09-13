@@ -9,12 +9,20 @@ echo "=========================================================="
 git stash 2>/dev/null || true
 git pull origin main 2>/dev/null || true
 
-# 1. Instalar Node.js 20 y herramientas básicas si no están instaladas
-if ! command -v node &> /dev/null; then
-    echo "📦 Instalando Node.js 20 LTS..."
-    curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# 1. Asegurar Node.js 22 LTS
+NODE_MAJOR=0
+if command -v node &> /dev/null; then
+    NODE_MAJOR=$(node -v | cut -d'.' -f1 | tr -d 'v')
+fi
+
+if [ "$NODE_MAJOR" -lt 22 ]; then
+    echo "📦 Instalando / Actualizando a Node.js 22 LTS..."
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
     sudo apt-get install -y nodejs git
 fi
+
+# 1.1 Abrir el puerto 3001 en el firewall si ufw está activo
+sudo ufw allow 3001/tcp 2>/dev/null || true
 
 # 2. Instalar PM2 para mantener la app activa 24/7
 if ! command -v pm2 &> /dev/null; then
@@ -30,11 +38,10 @@ npm install
 echo "🔨 Compilando frontend para producción..."
 npm run build
 
-# 5. Iniciar la aplicación con PM2
+# 5. Iniciar o reiniciar la aplicación con PM2
 echo "🌟 Iniciando servicio con PM2..."
-pm2 restart presupuestos-app 2>/dev/null || pm2 start ecosystem.config.cjs
-
-# 6. Configurar inicio automático si el servidor se reinicia
+pm2 delete presupuestos-app 2>/dev/null || true
+pm2 start ecosystem.config.cjs
 pm2 save
 
 SERVER_IP=$(curl -s ifconfig.me || hostname -I | awk '{print $1}')
