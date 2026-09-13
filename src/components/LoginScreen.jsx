@@ -25,7 +25,7 @@ export function LoginScreen({ onLoginSuccess }) {
               const loggedUser = await api.loginWithGoogle(response.credential);
               onLoginSuccess(loggedUser);
             } catch (err) {
-              setErrorMsg(err.message || 'Error al iniciar sesión con Google');
+              setErrorMsg(err.message || 'Error al autenticar con Google');
             } finally {
               setIsLoggingIn(false);
             }
@@ -39,7 +39,7 @@ export function LoginScreen({ onLoginSuccess }) {
             theme: 'filled_black',
             size: 'large',
             width: '100%',
-            text: 'continue_with',
+            text: mode === 'register' ? 'signup_with' : 'signin_with',
             shape: 'pill'
           });
         }
@@ -52,7 +52,7 @@ export function LoginScreen({ onLoginSuccess }) {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [mode]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -101,7 +101,7 @@ export function LoginScreen({ onLoginSuccess }) {
         border: '1px solid var(--border-highlight)'
       }}>
         {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
             width: '64px',
             height: '64px',
@@ -121,18 +121,70 @@ export function LoginScreen({ onLoginSuccess }) {
             fontSize: '1.7rem',
             fontWeight: 800,
             letterSpacing: '-0.02em',
-            marginBottom: '8px',
+            marginBottom: '6px',
             color: 'var(--text-primary)'
           }}>
             Presupuesto Inteligente
           </h1>
 
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            Acceso privado y seguro para la gestión financiera familiar.
+          <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+            {mode === 'login' 
+              ? 'Inicia sesión para ver y gestionar tus presupuestos familiares.'
+              : 'Crea tu cuenta familiar y empieza a organizar tus finanzas.'}
           </p>
         </div>
 
-        {/* Botón de Google Sign-In */}
+        {/* Selector de Modo: Iniciar Sesión vs Crear Cuenta */}
+        <div style={{
+          display: 'flex',
+          gap: '6px',
+          background: 'rgba(255, 255, 255, 0.04)',
+          padding: '5px',
+          borderRadius: '12px',
+          marginBottom: '24px',
+          border: '1px solid rgba(255, 255, 255, 0.08)'
+        }}>
+          <button 
+            type="button"
+            style={{
+              flex: 1,
+              padding: '10px 14px',
+              borderRadius: '9px',
+              border: 'none',
+              background: mode === 'login' ? 'var(--accent-emerald)' : 'transparent',
+              color: mode === 'login' ? '#ffffff' : 'var(--text-secondary)',
+              fontWeight: mode === 'login' ? 700 : 500,
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              boxShadow: mode === 'login' ? '0 4px 12px rgba(16, 185, 129, 0.3)' : 'none'
+            }}
+            onClick={() => { setMode('login'); setErrorMsg(''); }}
+          >
+            Iniciar Sesión
+          </button>
+          <button 
+            type="button"
+            style={{
+              flex: 1,
+              padding: '10px 14px',
+              borderRadius: '9px',
+              border: 'none',
+              background: mode === 'register' ? 'var(--accent-emerald)' : 'transparent',
+              color: mode === 'register' ? '#ffffff' : 'var(--text-secondary)',
+              fontWeight: mode === 'register' ? 700 : 500,
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              boxShadow: mode === 'register' ? '0 4px 12px rgba(16, 185, 129, 0.3)' : 'none'
+            }}
+            onClick={() => { setMode('register'); setErrorMsg(''); }}
+          >
+            Crear Cuenta
+          </button>
+        </div>
+
+        {/* Botón de Google Sign-In adaptado al modo */}
         <div style={{ marginBottom: '22px' }}>
           <div 
             id="g-signin-btn-container" 
@@ -144,45 +196,29 @@ export function LoginScreen({ onLoginSuccess }) {
             }}
           />
           <div style={{
+            textAlign: 'center',
+            fontSize: '0.76rem',
+            marginTop: '8px',
+            color: mode === 'register' ? 'var(--accent-emerald)' : 'var(--text-muted)',
+            fontWeight: mode === 'register' ? 600 : 400
+          }}>
+            {mode === 'register' 
+              ? '✨ 1 solo clic con Google: sin contraseñas ni PIN que recordar'
+              : 'Acceso seguro y directo con tu cuenta de Google'}
+          </div>
+
+          <div style={{
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
-            marginTop: '20px',
+            marginTop: '18px',
             color: 'var(--text-muted)',
             fontSize: '0.8rem'
           }}>
             <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
-            <span>o con correo y PIN</span>
+            <span>{mode === 'register' ? 'o regístrate con correo y PIN' : 'o ingresa con correo y PIN'}</span>
             <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
           </div>
-        </div>
-
-        {/* Tabs Iniciar Sesion / Registro */}
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
-          <button 
-            type="button"
-            style={{
-              flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
-              background: mode === 'login' ? 'var(--accent-emerald)' : 'rgba(255,255,255,0.05)',
-              color: mode === 'login' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600, cursor: 'pointer'
-            }}
-            onClick={() => { setMode('login'); setErrorMsg(''); }}
-          >
-            Iniciar Sesión
-          </button>
-          <button 
-            type="button"
-            style={{
-              flex: 1, padding: '10px', borderRadius: '8px', border: 'none',
-              background: mode === 'register' ? 'var(--accent-emerald)' : 'rgba(255,255,255,0.05)',
-              color: mode === 'register' ? 'white' : 'var(--text-secondary)',
-              fontWeight: 600, cursor: 'pointer'
-            }}
-            onClick={() => { setMode('register'); setErrorMsg(''); }}
-          >
-            Crear Cuenta
-          </button>
         </div>
 
         {/* Mensaje de Error */}
@@ -312,7 +348,7 @@ export function LoginScreen({ onLoginSuccess }) {
             </div>
           </div>
 
-          {/* Botón Iniciar Sesión */}
+          {/* Botón Iniciar Sesión / Registrarse */}
           <button
             type="submit"
             className="btn btn-primary"
@@ -333,6 +369,31 @@ export function LoginScreen({ onLoginSuccess }) {
             <span>{isLoggingIn ? 'Verificando...' : (mode === 'login' ? 'Iniciar Sesión' : 'Crear mi cuenta')}</span>
             {!isLoggingIn && <ArrowRight size={18} />}
           </button>
+
+          {/* Enlace para alternar entre Login y Registro */}
+          <div style={{ textAlign: 'center', marginTop: '4px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setErrorMsg('');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '0.84rem',
+                cursor: 'pointer',
+                padding: '4px 8px',
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px'
+              }}
+            >
+              {mode === 'login' 
+                ? '¿No tienes cuenta? Crear una cuenta' 
+                : '¿Ya tienes cuenta? Iniciar Sesión'}
+            </button>
+          </div>
         </form>
 
         {/* Seguridad */}
