@@ -5,6 +5,10 @@ echo "=========================================================="
 echo "🚀 Iniciando despliegue de Presupuestos en DigitalOcean..."
 echo "=========================================================="
 
+# 0. Sincronizar con el repositorio remoto
+git stash 2>/dev/null || true
+git pull origin main 2>/dev/null || true
+
 # 1. Instalar Node.js 20 y herramientas básicas si no están instaladas
 if ! command -v node &> /dev/null; then
     echo "📦 Instalando Node.js 20 LTS..."
