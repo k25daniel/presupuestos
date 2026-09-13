@@ -1,0 +1,43 @@
+#!/bin/bash
+set -e
+
+echo "=========================================================="
+echo "🚀 Iniciando despliegue de Presupuestos en DigitalOcean..."
+echo "=========================================================="
+
+# 1. Instalar Node.js 20 y herramientas básicas si no están instaladas
+if ! command -v node &> /dev/null; then
+    echo "📦 Instalando Node.js 20 LTS..."
+    curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+    sudo apt-get install -y nodejs git
+fi
+
+# 2. Instalar PM2 para mantener la app activa 24/7
+if ! command -v pm2 &> /dev/null; then
+    echo "⚙️ Instalando PM2 globalmente..."
+    sudo npm install -g pm2
+fi
+
+# 3. Instalar dependencias de la app
+echo "📥 Instalando dependencias del proyecto..."
+npm install
+
+# 4. Compilar el frontend (React + Vite)
+echo "🔨 Compilando frontend para producción..."
+npm run build
+
+# 5. Iniciar la aplicación con PM2
+echo "🌟 Iniciando servicio con PM2..."
+pm2 restart presupuestos-app 2>/dev/null || pm2 start ecosystem.config.cjs
+
+# 6. Configurar inicio automático si el servidor se reinicia
+pm2 save
+
+SERVER_IP=$(curl -s ifconfig.me || hostname -I | awk '{print $1}')
+
+echo ""
+echo "=========================================================="
+echo "🎉 ¡LISTO! Tu aplicación de presupuestos está activa 24/7"
+echo "🔗 Puedes verla en tu navegador en:"
+echo "   http://${SERVER_IP}:3001"
+echo "=========================================================="
