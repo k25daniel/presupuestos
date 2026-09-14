@@ -21,7 +21,8 @@ import {
   Receipt,
   Calendar,
   User,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { api } from '../services/api';
 

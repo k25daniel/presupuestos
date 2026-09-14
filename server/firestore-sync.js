@@ -174,11 +174,20 @@ class FirestoreSync {
         db.collection('settings').doc('general').get()
       ]);
 
-      const users = usersSnap.docs.map(d => decryptDbRecord(d.data()));
-      const budgets = budgetsSnap.docs.map(d => decryptDbRecord(d.data()));
-      const vouchers = vouchersSnap.docs.map(d => decryptDbRecord(d.data()));
-      const rules = rulesSnap.docs.map(d => decryptDbRecord(d.data()));
-      const settings = settingsSnap.exists ? decryptDbRecord(settingsSnap.data()) : null;
+      const safeDecrypt = (data) => {
+        try {
+          return decryptDbRecord(data);
+        } catch (err) {
+          console.warn('⚠️ Documento ignorado por error al descifrar:', err.message);
+          return null;
+        }
+      };
+
+      const users = usersSnap.docs.map(d => safeDecrypt(d.data())).filter(Boolean);
+      const budgets = budgetsSnap.docs.map(d => safeDecrypt(d.data())).filter(Boolean);
+      const vouchers = vouchersSnap.docs.map(d => safeDecrypt(d.data())).filter(Boolean);
+      const rules = rulesSnap.docs.map(d => safeDecrypt(d.data())).filter(Boolean);
+      const settings = settingsSnap.exists ? safeDecrypt(settingsSnap.data()) : null;
 
       return { users, budgets, vouchers, rules, settings };
     } catch (e) {
