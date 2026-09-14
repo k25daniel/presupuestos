@@ -7,12 +7,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const SECRET_FILE = path.join(DATA_DIR, '.session_secret');
+const DB_KEY_FILE = path.join(DATA_DIR, '.db_key');
 
 /**
  * Obtiene o crea la clave secreta persistente para la firma criptográfica HMAC de sesiones.
  */
 let cachedSecret = null;
-function getSecretKey() {
+export function getSecretKey() {
   if (cachedSecret) return cachedSecret;
   if (process.env.SESSION_SECRET) {
     cachedSecret = process.env.SESSION_SECRET;
@@ -35,6 +36,171 @@ function getSecretKey() {
     return cachedSecret;
   }
 }
+
+/**
+ * Obtiene o inicializa la clave maestra de cifrado simétrico AES-256 (32 bytes).
+ * Usada para cifrar en reposo todos los datos de Firestore y almacenamiento local.
+ */
+let cachedDbKey = null;
+export function getDbEncryptionKey() {
+  if (cachedDbKey) return cachedDbKey;
+  if (process.env.DB_ENCRYPTION_KEY) {
+    const raw = process.env.DB_ENCRYPTION_KEY.trim();
+    if (raw.length === 64) {
+      cachedDbKey = Buffer.from(raw, 'hex');
+    } else {
+      cachedDbKey = crypto.createHash('sha256').update(raw).digest();
+    }
+    return cachedDbKey;
+  }
+  try {
+    if (fs.existsSync(DB_KEY_FILE)) {
+      const stored = fs.readFileSync(DB_KEY_FILE, 'utf-8').trim();
+      if (stored.length === 64) {
+        cachedDbKey = Buffer.from(stored, 'hex');
+        return cachedDbKey;
+      }
+    }
+    const newKeyBuffer = crypto.randomBytes(32);
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(DB_KEY_FILE, newKeyBuffer.toString('hex'), { encoding: 'utf-8', mode: 0o600 });
+    cachedDbKey = newKeyBuffer;
+    return cachedDbKey;
+  } catch (e) {
+    // Derivación determinista basada en el secreto de sesión como fallback
+    cachedDbKey = crypto.createHash('sha256').update(getSecretKey() + '_db_master_key').digest();
+    return cachedDbKey;
+  }
+}
+
+/**
+ * Verifica si un objeto es un sobre cifrado con AES-256-GCM.
+ */
+export function isEncrypted(obj) {
+  return !!(obj && typeof obj === 'object' && obj._enc === true && obj.data && obj.iv && obj.tag);
+}
+
+/**
+ * Encripta un registro de base de datos con AES-256-GCM.
+ * Preserva campos de indexación/enrutamiento en texto plano (como 'id') si se especifican.
+ */
+export function encryptDbRecord(record, preserveFields = ['id']) {
+  if (!record || typeof record !== 'object') return record;
+  if (isEncrypted(record)) return record;
+
+  const key = getDbEncryptionKey();
+  const iv = crypto.randomBytes(12); // Vector de inicialización estándar GCM (96 bits)
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+
+  const payloadToEncrypt = { ...record };
+  const preserved = {};
+  for (const field of preserveFields) {
+    if (field in payloadToEncrypt) {
+      preserved[field] = payloadToEncrypt[field];
+    }
+  }
+
+  const jsonStr = JSON.stringify(payloadToEncrypt);
+  let encrypted = cipher.update(jsonStr, 'utf-8', 'base64');
+  encrypted += cipher.final('base64');
+  const tag = cipher.getAuthTag();
+
+  return {
+    ...preserved,
+    _enc: true,
+    v: 1,
+    iv: iv.toString('hex'),
+    tag: tag.toString('hex'),
+    data: encrypted
+  };
+}
+
+/**
+ * Descifra un registro encriptado con AES-256-GCM y valida su autenticidad.
+ * Si el registro no está cifrado (datos legacy), lo retorna intacto sin error.
+ */
+export function decryptDbRecord(envelope) {
+  if (!envelope || typeof envelope !== 'object') return envelope;
+  if (!isEncrypted(envelope)) return envelope;
+
+  try {
+    const key = getDbEncryptionKey();
+    const iv = Buffer.from(envelope.iv, 'hex');
+    const tag = Buffer.from(envelope.tag, 'hex');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+
+    let decrypted = decipher.update(envelope.data, 'base64', 'utf-8');
+    decrypted += decipher.final('utf-8');
+    const parsed = JSON.parse(decrypted);
+
+    if (envelope.id && !parsed.id) {
+      parsed.id = envelope.id;
+    }
+    return parsed;
+  } catch (err) {
+    console.error('⚠️ Error crítico al descifrar registro (violación de integridad o clave incorrecta):', err.message);
+    throw new Error('Integrity check failed: data corrupted or tampered');
+  }
+}
+
+/**
+ * Cifra un objeto o arreglo completo para persistencia en disco en formato JSON cifrado.
+ */
+export function encryptJSON(obj) {
+  if (obj === undefined || obj === null) return obj;
+  const key = getDbEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+
+  const jsonStr = JSON.stringify(obj);
+  let encrypted = cipher.update(jsonStr, 'utf-8', 'base64');
+  encrypted += cipher.final('base64');
+  const tag = cipher.getAuthTag();
+
+  return {
+    _enc: true,
+    v: 1,
+    iv: iv.toString('hex'),
+    tag: tag.toString('hex'),
+    data: encrypted
+  };
+}
+
+/**
+ * Descifra un objeto o archivo en disco en formato JSON cifrado.
+ */
+export function decryptJSON(rawOrObj, defaultValue) {
+  if (rawOrObj === undefined || rawOrObj === null) return defaultValue;
+  let envelope = rawOrObj;
+  if (typeof rawOrObj === 'string') {
+    try {
+      envelope = JSON.parse(rawOrObj);
+    } catch (e) {
+      return defaultValue;
+    }
+  }
+  if (!envelope || typeof envelope !== 'object' || !envelope._enc) {
+    return envelope ?? defaultValue;
+  }
+  try {
+    const key = getDbEncryptionKey();
+    const iv = Buffer.from(envelope.iv, 'hex');
+    const tag = Buffer.from(envelope.tag, 'hex');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+
+    let decrypted = decipher.update(envelope.data, 'base64', 'utf-8');
+    decrypted += decipher.final('utf-8');
+    return JSON.parse(decrypted);
+  } catch (err) {
+    console.error('⚠️ Error descifrando archivo JSON (integridad comprometida):', err.message);
+    return defaultValue;
+  }
+}
+
 
 /**
  * Encripta un PIN o contraseña usando Scrypt con salt criptográfico de 16 bytes.

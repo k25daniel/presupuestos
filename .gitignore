@@ -11,3 +11,6 @@ data/
 data/.session_secret
 tokens_*.json
 credentials.json
+.db_key
+*.db_key
+data/.db_key

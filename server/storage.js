@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { firestoreSync } from './firestore-sync.js';
+import { encryptJSON, decryptJSON } from './security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,11 +21,11 @@ const USERS_FILE = path.join(DATA_DIR, 'users.json');
 function readJSON(file, defaultValue) {
   try {
     if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, JSON.stringify(defaultValue, null, 2), 'utf-8');
+      writeJSON(file, defaultValue);
       return defaultValue;
     }
     const data = fs.readFileSync(file, 'utf-8');
-    return JSON.parse(data);
+    return decryptJSON(data, defaultValue);
   } catch (err) {
     console.error(`Error reading ${file}:`, err);
     return defaultValue;
@@ -33,7 +34,8 @@ function readJSON(file, defaultValue) {
 
 function writeJSON(file, data) {
   try {
-    fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+    const encryptedEnvelope = encryptJSON(data);
+    fs.writeFileSync(file, JSON.stringify(encryptedEnvelope, null, 2), { encoding: 'utf-8', mode: 0o600 });
   } catch (err) {
     console.error(`Error writing to ${file}:`, err);
   }

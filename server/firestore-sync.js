@@ -1,4 +1,5 @@
 import { db, isFirebaseEnabled } from './firebase.js';
+import { encryptDbRecord, decryptDbRecord } from './security.js';
 
 class FirestoreSync {
   constructor() {
@@ -12,9 +13,9 @@ class FirestoreSync {
       console.log('🔄 Verificando estado de Firebase Cloud Firestore...');
       const usersSnap = await db.collection('users').limit(1).get();
 
-      // Si la colección de usuarios está vacía en Firestore, migramos los datos locales iniciales
+      // Si la colección de usuarios está vacía en Firestore, migramos los datos locales iniciales encriptados
       if (usersSnap.empty) {
-        console.log('📦 Primera conexión a Firestore: Migrando datos locales existentes a la nube...');
+        console.log('📦 Primera conexión a Firestore: Migrando y encriptando datos locales a la nube...');
         const batch = db.batch();
         let opCount = 0;
 
@@ -22,41 +23,41 @@ class FirestoreSync {
         const users = (localData.users || []).filter(u => u.email !== 'esposa@gmail.com');
         for (const user of users) {
           const ref = db.collection('users').doc(user.id);
-          batch.set(ref, user);
+          batch.set(ref, encryptDbRecord(user, ['id']));
           opCount++;
         }
 
-        // Migrar presupuestos
+        // Migrar presupuestos cifrados
         for (const b of (localData.budgets || [])) {
           const ref = db.collection('budgets').doc(b.id);
-          batch.set(ref, b);
+          batch.set(ref, encryptDbRecord(b, ['id']));
           opCount++;
         }
 
-        // Migrar vouchers
+        // Migrar vouchers cifrados
         for (const v of (localData.vouchers || [])) {
           const ref = db.collection('vouchers').doc(v.id);
-          batch.set(ref, v);
+          batch.set(ref, encryptDbRecord(v, ['id']));
           opCount++;
         }
 
-        // Migrar reglas
+        // Migrar reglas cifradas
         for (const r of (localData.rules || [])) {
           const ref = db.collection('rules').doc(r.id);
-          batch.set(ref, r);
+          batch.set(ref, encryptDbRecord(r, ['id']));
           opCount++;
         }
 
-        // Migrar configuración general
+        // Migrar configuración general cifrada
         if (localData.settings) {
           const ref = db.collection('settings').doc('general');
-          batch.set(ref, localData.settings);
+          batch.set(ref, encryptDbRecord(localData.settings, ['id']));
           opCount++;
         }
 
         if (opCount > 0) {
           await batch.commit();
-          console.log(`✓ Migración completada exitosamente: ${opCount} documentos subidos a Firestore.`);
+          console.log(`✓ Migración completada exitosamente: ${opCount} documentos cifrados con AES-256-GCM subidos a Firestore.`);
         }
       } else {
         console.log('✓ Conexión establecida: Firestore ya cuenta con datos en la nube.');
@@ -73,9 +74,10 @@ class FirestoreSync {
   async saveUser(user) {
     if (!this.enabled || !user?.id) return;
     try {
-      await db.collection('users').doc(user.id).set(user, { merge: true });
+      const encrypted = encryptDbRecord(user, ['id']);
+      await db.collection('users').doc(user.id).set(encrypted, { merge: true });
     } catch (e) {
-      console.error('Error guardando usuario en Firestore:', e.message);
+      console.error('Error guardando usuario cifrado en Firestore:', e.message);
     }
   }
 
@@ -91,9 +93,10 @@ class FirestoreSync {
   async saveBudget(budget) {
     if (!this.enabled || !budget?.id) return;
     try {
-      await db.collection('budgets').doc(budget.id).set(budget, { merge: true });
+      const encrypted = encryptDbRecord(budget, ['id']);
+      await db.collection('budgets').doc(budget.id).set(encrypted, { merge: true });
     } catch (e) {
-      console.error('Error guardando presupuesto en Firestore:', e.message);
+      console.error('Error guardando presupuesto cifrado en Firestore:', e.message);
     }
   }
 
@@ -109,9 +112,10 @@ class FirestoreSync {
   async saveVoucher(voucher) {
     if (!this.enabled || !voucher?.id) return;
     try {
-      await db.collection('vouchers').doc(voucher.id).set(voucher, { merge: true });
+      const encrypted = encryptDbRecord(voucher, ['id']);
+      await db.collection('vouchers').doc(voucher.id).set(encrypted, { merge: true });
     } catch (e) {
-      console.error('Error guardando voucher en Firestore:', e.message);
+      console.error('Error guardando voucher cifrado en Firestore:', e.message);
     }
   }
 
@@ -130,12 +134,13 @@ class FirestoreSync {
       const batch = db.batch();
       for (const r of rules) {
         if (r.id) {
-          batch.set(db.collection('rules').doc(r.id), r, { merge: true });
+          const encrypted = encryptDbRecord(r, ['id']);
+          batch.set(db.collection('rules').doc(r.id), encrypted, { merge: true });
         }
       }
       await batch.commit();
     } catch (e) {
-      console.error('Error guardando reglas en Firestore:', e.message);
+      console.error('Error guardando reglas cifradas en Firestore:', e.message);
     }
   }
 
@@ -151,9 +156,10 @@ class FirestoreSync {
   async saveSettings(settings) {
     if (!this.enabled) return;
     try {
-      await db.collection('settings').doc('general').set(settings, { merge: true });
+      const encrypted = encryptDbRecord(settings, ['id']);
+      await db.collection('settings').doc('general').set(encrypted, { merge: true });
     } catch (e) {
-      console.error('Error guardando ajustes en Firestore:', e.message);
+      console.error('Error guardando ajustes cifrados en Firestore:', e.message);
     }
   }
 
@@ -168,18 +174,19 @@ class FirestoreSync {
         db.collection('settings').doc('general').get()
       ]);
 
-      const users = usersSnap.docs.map(d => d.data());
-      const budgets = budgetsSnap.docs.map(d => d.data());
-      const vouchers = vouchersSnap.docs.map(d => d.data());
-      const rules = rulesSnap.docs.map(d => d.data());
-      const settings = settingsSnap.exists ? settingsSnap.data() : null;
+      const users = usersSnap.docs.map(d => decryptDbRecord(d.data()));
+      const budgets = budgetsSnap.docs.map(d => decryptDbRecord(d.data()));
+      const vouchers = vouchersSnap.docs.map(d => decryptDbRecord(d.data()));
+      const rules = rulesSnap.docs.map(d => decryptDbRecord(d.data()));
+      const settings = settingsSnap.exists ? decryptDbRecord(settingsSnap.data()) : null;
 
       return { users, budgets, vouchers, rules, settings };
     } catch (e) {
-      console.error('Error cargando datos de Firestore:', e.message);
+      console.error('Error cargando y descifrando datos de Firestore:', e.message);
       return null;
     }
   }
 }
 
 export const firestoreSync = new FirestoreSync();
+
