@@ -296,7 +296,22 @@ function computeEnrichedBudget(budget, userId) {
         budgeted: bAmount,
         spent: itemSpent,
         remaining: bAmount - itemSpent,
-        vouchersCount: itemVouchers.length
+        vouchersCount: itemVouchers.length,
+        vouchers: itemVouchers.map(v => {
+          const author = storage.getUserById(v.userId || 'usr_kevin');
+          return {
+            id: v.id,
+            merchant: v.merchant,
+            amount: Number(v.amount) || 0,
+            currency: v.currency,
+            date: v.date,
+            bank: v.bank,
+            reference: v.reference,
+            userId: v.userId,
+            authorName: author ? author.name : (v.userId === 'usr_kevin' ? 'Kevin Bagnarello' : 'Colaborador'),
+            authorEmail: author ? author.email : ''
+          };
+        })
       };
     });
 
@@ -328,6 +343,21 @@ function computeEnrichedBudget(budget, userId) {
       remaining: catBudgeted - catSpent,
       items: enrichedItems,
       unassignedSpent,
+      unassignedVouchers: unassignedVouchers.map(v => {
+        const author = storage.getUserById(v.userId || 'usr_kevin');
+        return {
+          id: v.id,
+          merchant: v.merchant,
+          amount: Number(v.amount) || 0,
+          currency: v.currency,
+          date: v.date,
+          bank: v.bank,
+          reference: v.reference,
+          userId: v.userId,
+          authorName: author ? author.name : (v.userId === 'usr_kevin' ? 'Kevin Bagnarello' : 'Colaborador'),
+          authorEmail: author ? author.email : ''
+        };
+      }),
       vouchersCount: (cat.items || []).reduce((acc, i) => acc + (enrichedItems.find(ei => ei.id === i.id)?.vouchersCount || 0), 0) + unassignedVouchers.length
     };
   });

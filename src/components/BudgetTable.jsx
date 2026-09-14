@@ -17,9 +17,13 @@ import {
   TrendingUp,
   Folder,
   Plane,
-  Sparkles,
-  Users
+  Users,
+  Receipt,
+  Calendar,
+  User,
+  Loader2
 } from 'lucide-react';
+import { api } from '../services/api';
 
 const ICON_MAP = {
   Home,
@@ -47,7 +51,9 @@ export function BudgetTable({
   onDeleteCategory,
   onCloneBudget,
   onOpenShareBudget,
-  onOpenCloneBudget
+  onOpenCloneBudget,
+  onExpenseDeleted,
+  currentUser
 }) {
   const [addingItemInCat, setAddingItemInCat] = useState(null);
   const [newItemName, setNewItemName] = useState('');
@@ -58,11 +64,39 @@ export function BudgetTable({
   const [newCatIcon, setNewCatIcon] = useState('Folder');
 
   const [selectedItemForVouchers, setSelectedItemForVouchers] = useState(null);
+  const [deletingVoucherId, setDeletingVoucherId] = useState(null);
 
   const currencySymbol = budget?.currency === 'USD' ? '$' : '₡';
 
   const formatMoney = (val) => {
     return `${currencySymbol} ${(Math.round(val || 0)).toLocaleString('es-CR')}`;
+  };
+
+  const handleDeleteVoucherFromItem = async (voucherId, merchant, amount) => {
+    if (!window.confirm(`¿Eliminar el gasto "${merchant}" por ${currencySymbol} ${Number(amount).toLocaleString('es-CR')}?`)) {
+      return;
+    }
+    try {
+      setDeletingVoucherId(voucherId);
+      await api.deleteExpense(voucherId);
+      setSelectedItemForVouchers(prev => {
+        if (!prev) return null;
+        const updatedVouchers = (prev.vouchers || []).filter(v => v.id !== voucherId);
+        const newSpent = updatedVouchers.reduce((acc, v) => acc + (Number(v.amount) || 0), 0);
+        return {
+          ...prev,
+          vouchers: updatedVouchers,
+          vouchersCount: updatedVouchers.length,
+          spent: newSpent,
+          remaining: (prev.budgeted || 0) - newSpent
+        };
+      });
+      if (onExpenseDeleted) onExpenseDeleted();
+    } catch (err) {
+      alert('Error eliminando el gasto: ' + err.message);
+    } finally {
+      setDeletingVoucherId(null);
+    }
   };
 
   const handleAddItemSubmit = (catId) => {
@@ -237,53 +271,90 @@ export function BudgetTable({
                 </div>
               ) : (
                 category.items.map((item) => {
-                  const itemBudgeted = item.budgeted || 0;
-                  const itemSpent = item.spent || 0;
-                  const itemRemaining = itemBudgeted - itemSpent;
-                  const itemPercent = itemBudgeted > 0 ? Math.round((itemSpent / itemBudgeted) * 100) : 0;
+                    const itemBudgeted = item.budgeted || 0;
+                    const itemSpent = item.spent || 0;
+                    const itemRemaining = itemBudgeted - itemSpent;
+                    const itemPercent = itemBudgeted > 0 ? Math.round((itemSpent / itemBudgeted) * 100) : 0;
+                    const vCount = item.vouchersCount || item.vouchers?.length || 0;
+                    const hasExpenses = vCount > 0 || itemSpent > 0;
 
-                  return (
-                    <div key={item.id} className="item-row">
-                      {/* Nombre y Tag de Vouchers */}
-                      <div className="item-name-cell">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span>{item.name}</span>
-                          {item.voucherCount > 0 && (
-                            <span 
-                              className="voucher-tag" 
-                              title="Ver detalles de gastos"
-                              onClick={() => setSelectedItemForVouchers(item)}
-                              style={{ cursor: 'pointer' }}
-                            >
-                              {item.voucherCount} gasto{item.voucherCount > 1 ? 's' : ''}
-                            </span>
-                          )}
+                    return (
+                      <div key={item.id} className="item-row">
+                        {/* Nombre y Tag de Vouchers */}
+                        <div className="item-name-cell">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 600 }}>{item.name}</span>
+                            {hasExpenses && (
+                              <button 
+                                type="button"
+                                className="voucher-tag" 
+                                title="Ver quién, cuándo y cómo se gastó esta partida"
+                                onClick={() => setSelectedItemForVouchers({
+                                  ...item,
+                                  categoryName: category.name,
+                                  categoryId: category.id
+                                })}
+                                style={{ 
+                                  cursor: 'pointer',
+                                  background: 'rgba(99, 102, 241, 0.22)',
+                                  color: '#a5b4fc',
+                                  border: '1px solid rgba(99, 102, 241, 0.4)',
+                                  padding: '2px 8px',
+                                  borderRadius: '6px',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}
+                              >
+                                <span>{vCount} gasto{vCount > 1 ? 's' : ''}</span>
+                                <span style={{ fontSize: '0.7rem' }}>↗</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      {/* Presupuestado Editable */}
-                      <div>
-                        <input
-                          type="number"
-                          className="item-input-budgeted"
-                          defaultValue={itemBudgeted}
-                          onBlur={(e) => {
-                            const val = Number(e.target.value);
-                            if (val !== itemBudgeted) {
-                              onUpdateItem({
-                                categoryId: category.id,
-                                itemId: item.id,
-                                budgeted: val
+                        {/* Presupuestado Editable */}
+                        <div>
+                          <input
+                            type="number"
+                            className="item-input-budgeted"
+                            defaultValue={itemBudgeted}
+                            onBlur={(e) => {
+                              const val = Number(e.target.value);
+                              if (val !== itemBudgeted) {
+                                onUpdateItem({
+                                  categoryId: category.id,
+                                  itemId: item.id,
+                                  budgeted: val
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+
+                        {/* Gastado Real (Clickeable si tiene gastos para ver detalle) */}
+                        <div 
+                          className="item-spent-cell"
+                          onClick={() => {
+                            if (hasExpenses) {
+                              setSelectedItemForVouchers({
+                                ...item,
+                                categoryName: category.name,
+                                categoryId: category.id
                               });
                             }
                           }}
-                        />
-                      </div>
-
-                      {/* Gastado Real */}
-                      <div className="item-spent-cell">
-                        {formatMoney(itemSpent)}
-                      </div>
+                          style={{
+                            cursor: hasExpenses ? 'pointer' : 'default',
+                            textDecoration: hasExpenses ? 'underline dotted rgba(99, 102, 241, 0.6)' : 'none',
+                            color: hasExpenses ? '#a5b4fc' : 'inherit'
+                          }}
+                          title={hasExpenses ? 'Haz clic para ver qué compras componen esta partida' : ''}
+                        >
+                          {formatMoney(itemSpent)}
+                        </div>
 
                       {/* Restante */}
                       <div className={`item-remaining-cell ${itemRemaining < 0 ? 'negative' : 'positive'}`}>
@@ -448,50 +519,182 @@ export function BudgetTable({
           </div>
         </div>
       )}
-      {/* Modal para Detalles de Gastos (Vouchers) */}
+      {/* Modal para Detalles de Gastos de la Partida */}
       {selectedItemForVouchers && (
         <div className="modal-overlay" onClick={() => setSelectedItemForVouchers(null)}>
-          <div className="modal-content" style={{ maxWidth: '600px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 className="modal-title">
-                <ShoppingBag size={20} style={{ color: 'var(--accent-indigo)' }} />
-                Gastos en "{selectedItemForVouchers.name}"
-              </h3>
+          <div 
+            className="modal-content" 
+            style={{ maxWidth: '640px', width: '95%', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }} 
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header del Modal */}
+            <div className="modal-header" style={{ paddingBottom: '14px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div 
+                  className="brand-icon" 
+                  style={{ 
+                    width: '42px', 
+                    height: '42px', 
+                    borderRadius: '12px',
+                    background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(16, 185, 129, 0.25))',
+                    color: 'var(--accent-indigo)' 
+                  }}
+                >
+                  <Receipt size={22} />
+                </div>
+                <div>
+                  <h3 className="modal-title" style={{ fontSize: '1.2rem' }}>
+                    Gastos en "{selectedItemForVouchers.name}"
+                  </h3>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                    Categoría: <strong style={{ color: 'var(--text-primary)' }}>{selectedItemForVouchers.categoryName || 'General'}</strong>
+                  </p>
+                </div>
+              </div>
+              <button className="delete-btn" onClick={() => setSelectedItemForVouchers(null)} title="Cerrar">✕</button>
             </div>
-            <div className="modal-body" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+
+            {/* Strip Resumen de la Partida */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '8px',
+              padding: '12px 0',
+              borderBottom: '1px solid var(--border-subtle)'
+            }}>
+              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '8px 10px', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>PRESUPUESTADO</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'monospace' }}>
+                  {formatMoney(selectedItemForVouchers.budgeted || 0)}
+                </div>
+              </div>
+              <div style={{ background: 'rgba(99, 102, 241, 0.1)', padding: '8px 10px', borderRadius: '8px', textAlign: 'center', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
+                <div style={{ fontSize: '0.7rem', color: '#a5b4fc' }}>GASTADO REAL</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#818cf8', fontFamily: 'monospace' }}>
+                  {formatMoney(selectedItemForVouchers.spent || 0)}
+                </div>
+              </div>
+              <div style={{ background: (selectedItemForVouchers.remaining || 0) < 0 ? 'rgba(244, 63, 94, 0.1)' : 'rgba(16, 185, 129, 0.1)', padding: '8px 10px', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', color: (selectedItemForVouchers.remaining || 0) < 0 ? 'var(--accent-rose)' : 'var(--accent-emerald)' }}>
+                  {(selectedItemForVouchers.remaining || 0) < 0 ? 'SOBREGIRO' : 'DISPONIBLE'}
+                </div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: (selectedItemForVouchers.remaining || 0) < 0 ? 'var(--accent-rose)' : 'var(--accent-emerald-light)', fontFamily: 'monospace' }}>
+                  {formatMoney(Math.abs(selectedItemForVouchers.remaining || 0))}
+                </div>
+              </div>
+            </div>
+
+            {/* Lista con Scroll de los Vouchers */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '14px 0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {!selectedItemForVouchers.vouchers || selectedItemForVouchers.vouchers.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                  No hay gastos registrados en esta partida.
+                <div style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <Receipt size={36} style={{ margin: '0 auto 10px auto', opacity: 0.35 }} />
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '4px' }}>
+                    No hay comprobantes asignados a esta partida
+                  </div>
+                  <div style={{ fontSize: '0.78rem' }}>
+                    Puedes registrar compras usando el botón "+ Nuevo Gasto" asignándolo a esta partida.
+                  </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {selectedItemForVouchers.vouchers.map(v => (
-                    <div key={v.id} className="glass-panel" style={{ padding: '12px', border: '1px solid var(--border-highlight)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>{v.merchant}</div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                            {new Date(v.date).toLocaleString('es-CR')}
+                selectedItemForVouchers.vouchers.map(v => {
+                  const vDate = v.date ? new Date(v.date) : new Date();
+                  const dateStr = vDate.toLocaleDateString('es-CR', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                  });
+                  const isMine = currentUser?.id && (v.userId === currentUser.id);
+                  const isDeleting = deletingVoucherId === v.id;
+
+                  return (
+                    <div 
+                      key={v.id} 
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: 'rgba(255, 255, 255, 0.04)',
+                        border: '1px solid var(--border-subtle)',
+                        gap: '12px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                        <div style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '10px',
+                          background: 'rgba(99, 102, 241, 0.18)',
+                          color: '#a5b4fc',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0
+                        }}>
+                          <ShoppingBag size={18} />
+                        </div>
+
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {v.merchant || 'Gasto'}
+                          </div>
+                          
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px', fontSize: '0.74rem' }}>
+                            <span style={{ color: 'var(--text-muted)' }}>
+                              📅 {dateStr}
+                            </span>
+                            
+                            {/* Quién lo registró */}
+                            <span style={{
+                              color: isMine ? 'var(--accent-emerald-light)' : 'var(--accent-indigo)',
+                              fontWeight: 700,
+                              background: isMine ? 'rgba(16, 185, 129, 0.12)' : 'rgba(99, 102, 241, 0.15)',
+                              padding: '1px 6px',
+                              borderRadius: '4px'
+                            }}>
+                              👤 {isMine ? 'Tú' : (v.authorName || 'Colaborador')}
+                            </span>
+
+                            {v.bank && (
+                              <span style={{ color: 'var(--text-secondary)' }}>
+                                • {v.bank}
+                              </span>
+                            )}
                           </div>
                         </div>
-                        <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
-                          {v.currency === 'USD' ? '$' : '₡'} {v.amount.toLocaleString('es-CR')}
-                        </div>
                       </div>
-                      <div style={{ marginTop: '8px', fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', gap: '12px' }}>
-                        <span><strong>Banco:</strong> {v.bank}</span>
-                        <span><strong>Ref:</strong> {v.reference}</span>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                        <div style={{ fontWeight: 800, fontSize: '1rem', color: '#f8fafc', fontFamily: 'monospace' }}>
+                          {currencySymbol} {Number(v.amount).toLocaleString('es-CR')}
+                        </div>
+
+                        <button
+                          type="button"
+                          className="delete-btn"
+                          title="Eliminar este gasto"
+                          disabled={isDeleting}
+                          onClick={() => handleDeleteVoucherFromItem(v.id, v.merchant, v.amount)}
+                          style={{ padding: '6px', opacity: isDeleting ? 0.3 : 0.7 }}
+                        >
+                          {isDeleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
+                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })
               )}
             </div>
-            <div className="modal-footer">
+
+            {/* Footer */}
+            <div className="modal-footer" style={{ paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
               <button 
                 type="button" 
-                className="btn btn-primary"
+                className="btn btn-secondary"
                 onClick={() => setSelectedItemForVouchers(null)}
+                style={{ width: '100%' }}
               >
                 Cerrar
               </button>

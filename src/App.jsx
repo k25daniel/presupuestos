@@ -527,6 +527,8 @@ export function App() {
             onCloneBudget={handleCloneBudget}
             onOpenShareBudget={() => setShowShareBudgetModal(true)}
             onOpenCloneBudget={() => setShowCloneBudgetModal(true)}
+            onExpenseDeleted={loadData}
+            currentUser={currentUser}
           />
         </>
       )}

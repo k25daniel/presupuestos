@@ -130,6 +130,20 @@ async function runVerification() {
   }
   console.log('✅ ÉXITO: Ambos usuarios ven exactamente ₡40.000 gastados en tiempo real.');
 
+  // 5b. Verificar desglose de la partida en específico
+  console.log('\n5b. Verificando gastos asignados a la partida específica "Abarrotes"...');
+  const targetItem = aliceView.categories[0].items.find(i => i.id === 'item_abarrotes');
+  console.log(`- Partida: "${targetItem.name}", Gastado: ₡${targetItem.spent}, Vouchers adjuntos: ${targetItem.vouchers?.length}`);
+  if (!targetItem.vouchers || targetItem.vouchers.length === 0) {
+    throw new Error('FALLA: La partida no tiene la lista de vouchers adjunta');
+  }
+  const itemVoucher = targetItem.vouchers[0];
+  console.log(`- Detalle del gasto en partida: "${itemVoucher.merchant}" por ₡${itemVoucher.amount} - Autor: ${itemVoucher.authorName}`);
+  if (itemVoucher.amount !== 40000 || itemVoucher.authorEmail !== bobEmail) {
+    throw new Error('FALLA: Los datos del gasto en la partida no corresponden al registro de Bob');
+  }
+  console.log('✅ ÉXITO: La partida contiene sus comprobantes específicos con autor y fecha.');
+
   // 6. Consultar historial de gastos (GET /api/budgets/:id/expenses)
   console.log('\n6. Verificando historial detallado de gastos...');
   const histRes = await fetch(`${BASE_URL}/budgets/${budget.id}/expenses`, {

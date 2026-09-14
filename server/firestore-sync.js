@@ -23,7 +23,7 @@ class FirestoreSync {
         const users = (localData.users || []).filter(u => u.email !== 'esposa@gmail.com');
         for (const user of users) {
           const ref = db.collection('users').doc(user.id);
-          batch.set(ref, encryptDbRecord(user, ['id']));
+          batch.set(ref, encryptDbRecord(user, ['id', 'email', 'name', 'role', 'createdAt', 'familyGroupId']));
           opCount++;
         }
 
@@ -74,7 +74,7 @@ class FirestoreSync {
   async saveUser(user) {
     if (!this.enabled || !user?.id) return;
     try {
-      const encrypted = encryptDbRecord(user, ['id']);
+      const encrypted = encryptDbRecord(user, ['id', 'email', 'name', 'role', 'createdAt', 'familyGroupId']);
       await db.collection('users').doc(user.id).set(encrypted, { merge: true });
     } catch (e) {
       console.error('Error guardando usuario cifrado en Firestore:', e.message);

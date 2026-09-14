@@ -214,6 +214,9 @@ export const storage = {
           firestoreSync.saveSettings(localData.settings);
         }
 
+        // Asegurar que los usuarios tengan nombre y correo visibles en Firestore
+        mergedUsers.forEach(u => firestoreSync.saveUser(u));
+
         console.log(`✓ Base de datos sincronizada: ${mergedBudgets.length} presupuestos, ${mergedUsers.length} usuarios.`);
       }
     } catch (e) {
