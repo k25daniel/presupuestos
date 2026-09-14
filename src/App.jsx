@@ -10,9 +10,29 @@ import { ConnectSourcesModal } from './components/ConnectSourcesModal';
 import { CreateBudgetModal } from './components/CreateBudgetModal';
 import { AddExpenseModal } from './components/AddExpenseModal';
 import { ShareBudgetModal } from './components/ShareBudgetModal';
+import { ExpenseHistoryModal } from './components/ExpenseHistoryModal';
+import { CloneBudgetModal } from './components/CloneBudgetModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePinModal } from './components/ChangePinModal';
-import { Loader2, Wallet, Plus } from 'lucide-react';
+import { Loader2, Wallet, Plus, Copy, Sparkles } from 'lucide-react';
+
+const MONTH_NAMES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+function getPreviousMonth(monthStr) {
+  if (!monthStr) return '';
+  const [y, m] = monthStr.split('-').map(Number);
+  const prevDate = new Date(y, m - 2, 1);
+  return `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(monthStr) {
+  if (!monthStr) return '';
+  const [y, m] = monthStr.split('-').map(Number);
+  return `${MONTH_NAMES[m - 1]} ${y}`;
+}
 
 export function App() {
   const [currentMonth, setCurrentMonth] = useState(() => {
@@ -26,6 +46,7 @@ export function App() {
   const [rules, setRules] = useState([]);
   const [settings, setSettings] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [prevMonthBudgets, setPrevMonthBudgets] = useState([]);
 
   // Estado de Autenticación de Usuario (Gmail)
   const [currentUser, setCurrentUser] = useState(() => {
@@ -41,6 +62,8 @@ export function App() {
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
   const [showShareBudgetModal, setShowShareBudgetModal] = useState(false);
+  const [showExpenseHistoryModal, setShowExpenseHistoryModal] = useState(false);
+  const [showCloneBudgetModal, setShowCloneBudgetModal] = useState(false);
   const [showConnectSourcesModal, setShowConnectSourcesModal] = useState(false);
   const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -57,12 +80,26 @@ export function App() {
         api.getSettings()
       ]);
 
-      setBudgets(budgetsRes.budgets || []);
-      const defaultId = budgetsRes.activeBudgetId || budgetsRes.budgets[0]?.id;
-      setActiveBudgetId(prev => prev && budgetsRes.budgets.some(b => b.id === prev) ? prev : defaultId);
+      const currentList = budgetsRes.budgets || [];
+      setBudgets(currentList);
+      const defaultId = budgetsRes.activeBudgetId || currentList[0]?.id;
+      setActiveBudgetId(prev => prev && currentList.some(b => b.id === prev) ? prev : defaultId);
       setVouchers(vouchersRes);
       setRules(rulesRes);
       setSettings(settingsRes);
+
+      // Si no hay presupuestos en este mes, cargar el mes anterior para ofrecer duplicación
+      if (currentList.length === 0) {
+        try {
+          const prevMonth = getPreviousMonth(currentMonth);
+          const prevRes = await api.getBudgets(prevMonth);
+          setPrevMonthBudgets(prevRes.budgets || []);
+        } catch (e) {
+          setPrevMonthBudgets([]);
+        }
+      } else {
+        setPrevMonthBudgets([]);
+      }
     } catch (err) {
       console.error('Error cargando presupuestos:', err);
     } finally {
@@ -100,6 +137,27 @@ export function App() {
       loadData();
     }
   }, [loadData, currentUser]);
+
+  // Sincronización en tiempo real: sondeo periódico cada 7s cuando la pestaña está visible
+  useEffect(() => {
+    if (!currentUser) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadData();
+      }
+    }, 7000);
+    return () => clearInterval(interval);
+  }, [currentUser, loadData]);
+
+  // Sincronización inmediata al reenfocar la ventana del navegador
+  useEffect(() => {
+    if (!currentUser) return;
+    const handleFocus = () => {
+      loadData();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [currentUser, loadData]);
 
   const handleLoginSuccess = (user) => {
     setCurrentUser(user);
@@ -148,12 +206,31 @@ export function App() {
   const handleCloneBudget = async (targetMonth, newName) => {
     if (!activeBudget) return;
     try {
+      setIsLoading(true);
       const cloned = await api.cloneBudget(activeBudget.id, targetMonth, newName);
-      await loadData();
+      if (targetMonth && targetMonth !== currentMonth) {
+        setCurrentMonth(targetMonth);
+      } else {
+        await loadData();
+      }
       setActiveBudgetId(cloned.id);
-      alert(`✓ Presupuesto duplicado como "${cloned.name}"`);
     } catch (err) {
       alert('Error duplicando presupuesto: ' + err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCloneFromPreviousMonth = async (sourceBudgetId, sourceName) => {
+    try {
+      setIsLoading(true);
+      const cloned = await api.cloneBudget(sourceBudgetId, currentMonth, sourceName);
+      await loadData();
+      setActiveBudgetId(cloned.id);
+    } catch (err) {
+      alert('Error al duplicar presupuesto: ' + err.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -333,6 +410,7 @@ export function App() {
         onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
         onOpenShareBudget={() => setShowShareBudgetModal(true)}
+        onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
         currentUser={currentUser}
         onOpenChangePin={() => setShowChangePinModal(true)}
         onLogout={handleLogout}
@@ -348,44 +426,93 @@ export function App() {
         onDeleteBudget={handleDeleteBudget}
       />
 
-      {/* Contenido Principal: Tarjetas y Tabla si hay presupuestos, o pantalla de bienvenida si está vacío */}
+      {/* Contenido Principal: Tarjetas y Tabla si hay presupuestos, o pantalla de bienvenida/duplicar si está vacío */}
       {budgets.length === 0 ? (
-        <div className="glass-panel" style={{ textAlign: 'center', padding: '60px 24px', margin: '24px 0', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
-          <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '20px',
-            background: 'rgba(16, 185, 129, 0.15)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--accent-emerald)',
-            margin: '0 auto 16px auto'
-          }}>
-            <Wallet size={32} />
+        prevMonthBudgets.length > 0 ? (
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', margin: '24px 0', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
+            <div style={{
+              width: '60px',
+              height: '60px',
+              borderRadius: '18px',
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.25))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent-emerald)',
+              margin: '0 auto 16px auto'
+            }}>
+              <Copy size={28} />
+            </div>
+            <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
+              ¿Duplicar presupuesto de {formatMonthLabel(getPreviousMonth(currentMonth))}?
+            </h3>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '520px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
+              No tienes ningún presupuesto configurado para {formatMonthLabel(currentMonth)}. Puedes duplicar tu presupuesto anterior con todas sus categorías, límites y colaboradores intactos (iniciando gastos en ₡0).
+            </p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {prevMonthBudgets.map(pb => (
+                <button
+                  key={pb.id}
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleCloneFromPreviousMonth(pb.id, pb.name)}
+                  style={{ padding: '12px 22px', fontSize: '0.95rem', gap: '8px' }}
+                >
+                  <Sparkles size={17} />
+                  <span>Duplicar "{pb.name}" para este mes</span>
+                </button>
+              ))}
+            </div>
+            <div style={{ marginTop: '20px' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowCreateBudgetModal(true)}
+                style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}
+              >
+                + O crear un presupuesto nuevo en blanco
+              </button>
+            </div>
           </div>
-          <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-            No tienes ningún presupuesto activo
-          </h3>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
-            Empieza completamente en blanco creando tu presupuesto familiar o personal para este mes.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setShowCreateBudgetModal(true)}
-            style={{ padding: '12px 24px', fontSize: '0.95rem', gap: '8px' }}
-          >
-            <Plus size={18} />
-            <span>Crear Mi Primer Presupuesto</span>
-          </button>
-        </div>
+        ) : (
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '60px 24px', margin: '24px 0', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
+            <div style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '20px',
+              background: 'rgba(16, 185, 129, 0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent-emerald)',
+              margin: '0 auto 16px auto'
+            }}>
+              <Wallet size={32} />
+            </div>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
+              No tienes ningún presupuesto activo
+            </h3>
+            <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
+              Empieza completamente en blanco creando tu presupuesto familiar o personal para este mes.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setShowCreateBudgetModal(true)}
+              style={{ padding: '12px 24px', fontSize: '0.95rem', gap: '8px' }}
+            >
+              <Plus size={18} />
+              <span>Crear Mi Primer Presupuesto</span>
+            </button>
+          </div>
+        )
       ) : (
         <>
           {/* Tarjetas KPI de Resumen del Presupuesto Activo */}
           <BudgetSummaryCards
             budget={activeBudget}
             onUpdateIncome={handleUpdateIncome}
+            onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
           />
 
           {/* Tabla de Categorías y Partidas del Presupuesto Activo */}
@@ -399,8 +526,29 @@ export function App() {
             onDeleteCategory={handleDeleteCategory}
             onCloneBudget={handleCloneBudget}
             onOpenShareBudget={() => setShowShareBudgetModal(true)}
+            onOpenCloneBudget={() => setShowCloneBudgetModal(true)}
           />
         </>
+      )}
+
+      {/* MODAL HISTORIAL DE GASTOS */}
+      {showExpenseHistoryModal && (
+        <ExpenseHistoryModal
+          budget={activeBudget}
+          currentUser={currentUser}
+          onClose={() => setShowExpenseHistoryModal(false)}
+          onExpenseDeleted={loadData}
+        />
+      )}
+
+      {/* MODAL DUPLICAR PRESUPUESTO */}
+      {showCloneBudgetModal && (
+        <CloneBudgetModal
+          budget={activeBudget}
+          currentMonth={currentMonth}
+          onClose={() => setShowCloneBudgetModal(false)}
+          onClone={handleCloneBudget}
+        />
       )}
 
       {/* MODAL CREAR NUEVO PRESUPUESTO */}

@@ -24,8 +24,8 @@ import {
   Menu,
   X,
   Sparkles,
-  ShieldCheck,
-  Users
+  Users,
+  Receipt
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -53,6 +53,7 @@ export function Navbar({
   onOpenCreateBudget,
   onOpenAddExpense,
   onOpenShareBudget,
+  onOpenExpenseHistory,
   onOpenChangePin,
   currentUser,
   onLogout,
@@ -368,6 +369,18 @@ export function Navbar({
           <span>+ Nuevo Gasto</span>
         </button>
 
+        {/* Historial de Gastos */}
+        <button 
+          type="button"
+          className="btn btn-secondary"
+          onClick={onOpenExpenseHistory}
+          title="Ver historial detallado de gastos"
+          style={{ gap: '7px' }}
+        >
+          <Receipt size={16} style={{ color: 'var(--accent-emerald)' }} />
+          <span>Historial</span>
+        </button>
+
         {/* Compartir Presupuesto */}
         <button 
           type="button"
@@ -522,8 +535,20 @@ export function Navbar({
             {/* Opciones del Menú Móvil */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                Colaboración
+                Acciones del Presupuesto
               </div>
+
+              <button
+                type="button"
+                className="mobile-menu-item"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  onOpenExpenseHistory();
+                }}
+              >
+                <Receipt size={20} style={{ color: 'var(--accent-emerald)' }} />
+                <span>Historial de Gastos</span>
+              </button>
 
               <button
                 type="button"

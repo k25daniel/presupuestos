@@ -170,6 +170,26 @@ export const api = {
     return res.json();
   },
 
+  async getBudgetExpenses(budgetId) {
+    const res = await apiFetch(`/budgets/${budgetId}/expenses`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al obtener historial de gastos');
+    }
+    return res.json();
+  },
+
+  async deleteExpense(voucherId) {
+    const res = await apiFetch(`/vouchers/${voucherId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al eliminar gasto');
+    }
+    return res.json();
+  },
+
   // Partidas y Categorías
   async addCategory(budgetId, name, icon) {
     const res = await apiFetch(`/budgets/${budgetId}/category`, {

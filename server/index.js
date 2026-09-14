@@ -257,7 +257,8 @@ app.post('/api/auth/google', async (req, res) => {
 // Helper para calcular gastos reales de un presupuesto a partir de vouchers clasificados
 function computeEnrichedBudget(budget, userId) {
   if (!budget) return null;
-  const allVouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === userId);
+  // Los gastos pertenecen al presupuesto y se suman para todos los colaboradores autorizados
+  const allVouchers = storage.getVouchers().filter(v => v.budgetId === budget.id && v.status === 'classified');
   const settings = storage.getSettings();
 
   const enrichedCategories = (budget.categories || []).map(cat => {
@@ -331,8 +332,23 @@ function computeEnrichedBudget(budget, userId) {
     };
   });
 
+  const knownCatIds = new Set((budget.categories || []).map(c => c.id));
+  const otherVouchers = allVouchers.filter(v => !knownCatIds.has(v.categoryId));
+  const otherSpent = otherVouchers.reduce((acc, v) => {
+    let amountInBudgetCurr = Number(v.amount) || 0;
+    if (v.currency !== budget.currency) {
+      const rate = settings.exchangeRateUsdCrc || 515;
+      if (budget.currency === 'CRC' && v.currency === 'USD') {
+        amountInBudgetCurr = amountInBudgetCurr * rate;
+      } else if (budget.currency === 'USD' && v.currency === 'CRC') {
+        amountInBudgetCurr = amountInBudgetCurr / rate;
+      }
+    }
+    return acc + amountInBudgetCurr;
+  }, 0);
+
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
-  const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0);
+  const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0) + otherSpent;
 
   const isOwner = (budget.userId || 'usr_kevin') === userId;
   const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
@@ -410,7 +426,8 @@ app.post('/api/budgets', requireAuth, (req, res) => {
 // Compartir presupuesto con otro usuario por correo electrónico
 app.post('/api/budgets/:id/share', requireAuth, (req, res) => {
   try {
-    const { email, role } = req.body;
+    const email = req.body.email || req.body.targetEmail;
+    const role = req.body.role;
     const updated = storage.shareBudget(req.params.id, email, role, req.user.id);
     res.json(computeEnrichedBudget(updated, req.user.id));
   } catch (err) {
@@ -563,6 +580,24 @@ app.post('/api/vouchers/dismiss', requireAuth, (req, res) => {
   }
 });
 
+app.get('/api/budgets/:id/expenses', requireAuth, (req, res) => {
+  try {
+    const expenses = storage.getExpensesByBudget(req.params.id, req.user.id);
+    res.json(expenses);
+  } catch (err) {
+    res.status(403).json({ error: err.message });
+  }
+});
+
+app.delete('/api/vouchers/:id', requireAuth, (req, res) => {
+  try {
+    storage.deleteVoucher(req.params.id, req.user.id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(403).json({ error: err.message });
+  }
+});
+
 app.post('/api/vouchers/delete', requireAuth, (req, res) => {
   try {
     storage.deleteVoucher(req.body.voucherId, req.user.id);
@@ -584,9 +619,10 @@ app.post('/api/vouchers/manual', requireAuth, (req, res) => {
       });
     }
 
-    const amount = customAmount ? parseFloat(customAmount) : (parsed ? parsed.amount : 0);
-    const merchant = customMerchant || (parsed ? parsed.merchant : 'Gasto manual');
-    const currency = customCurrency || (parsed ? parsed.currency : 'CRC');
+    const rawAmount = req.body.amount !== undefined && req.body.amount !== null ? req.body.amount : req.body.customAmount;
+    const amount = rawAmount !== undefined && rawAmount !== null ? parseFloat(rawAmount) : (parsed ? parsed.amount : 0);
+    const merchant = req.body.merchant || req.body.customMerchant || (parsed ? parsed.merchant : 'Gasto manual');
+    const currency = req.body.currency || req.body.customCurrency || (parsed ? parsed.currency : 'CRC');
 
     const voucher = storage.addVoucher({
       date: date ? new Date(date).toISOString() : new Date().toISOString(),

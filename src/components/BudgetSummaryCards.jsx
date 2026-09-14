@@ -3,7 +3,8 @@ import { DollarSign, TrendingDown, PiggyBank, Target, Edit2, Check, AlertTriangl
 
 export function BudgetSummaryCards({
   budget,
-  onUpdateIncome
+  onUpdateIncome,
+  onOpenExpenseHistory
 }) {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [incomeVal, setIncomeVal] = useState(budget?.incomeEstimate || 0);
@@ -95,12 +96,27 @@ export function BudgetSummaryCards({
         </div>
       </div>
 
-      {/* Total Gastado Real */}
-      <div className="glass-panel kpi-card" style={{ '--kpi-color': '#6366f1', '--kpi-bg': 'rgba(99, 102, 241, 0.12)' }}>
+      {/* Total Gastado Real - Clickeable para abrir historial */}
+      <div 
+        className="glass-panel kpi-card" 
+        onClick={onOpenExpenseHistory}
+        style={{ 
+          '--kpi-color': '#6366f1', 
+          '--kpi-bg': 'rgba(99, 102, 241, 0.12)',
+          cursor: onOpenExpenseHistory ? 'pointer' : 'default',
+          transition: 'all 0.15s ease'
+        }}
+        title="Haz clic para ver el historial detallado de gastos"
+      >
         <div className="kpi-header">
-          <span className="kpi-title">Gastado Real (Comprobantes)</span>
-          <div className="kpi-icon-wrap">
-            <TrendingDown size={18} />
+          <span className="kpi-title">Gastado Real</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--accent-indigo)', fontWeight: 700 }}>
+              Ver Historial ↗
+            </span>
+            <div className="kpi-icon-wrap">
+              <TrendingDown size={18} />
+            </div>
           </div>
         </div>
         <div className="kpi-value font-mono">

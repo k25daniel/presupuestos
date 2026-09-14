@@ -403,9 +403,14 @@ export const storage = {
     return budget;
   },
 
-  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', userId }) {
+  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', categories, userId }) {
     const budgets = this.getAllBudgets();
-    const templateCats = (template && TEMPLATES[template]) ? JSON.parse(JSON.stringify(TEMPLATES[template])) : [];
+    let initialCats = [];
+    if (Array.isArray(categories) && categories.length > 0) {
+      initialCats = JSON.parse(JSON.stringify(categories));
+    } else if (template && TEMPLATES[template]) {
+      initialCats = JSON.parse(JSON.stringify(TEMPLATES[template]));
+    }
 
     const newBudget = {
       id: 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -415,7 +420,7 @@ export const storage = {
       icon: icon || 'Folder',
       incomeEstimate: Number(incomeEstimate) || 0,
       createdAt: new Date().toISOString(),
-      categories: templateCats,
+      categories: initialCats,
       userId: userId || 'usr_kevin',
       sharedWith: []
     };
@@ -540,11 +545,11 @@ export const storage = {
 
     const cloned = JSON.parse(JSON.stringify(source));
     cloned.id = 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
-    cloned.name = newName || `${source.name} (${targetMonth})`;
+    cloned.name = newName || source.name;
     cloned.month = targetMonth;
     cloned.createdAt = new Date().toISOString();
     cloned.userId = userId || 'usr_kevin';
-    cloned.sharedWith = [];
+    cloned.sharedWith = Array.isArray(source.sharedWith) ? JSON.parse(JSON.stringify(source.sharedWith)) : [];
 
     budgets.push(cloned);
     this.saveBudgets(budgets);
@@ -729,13 +734,48 @@ export const storage = {
     return null;
   },
 
+  getExpensesByBudget(budgetId, userId) {
+    if (!this.canAccessBudget(budgetId, userId, false)) {
+      throw new Error('No tienes autorización para ver los gastos de este presupuesto.');
+    }
+    const budget = this.getRawBudgetById(budgetId);
+    const vouchers = this.getVouchers().filter(v => v.budgetId === budgetId && v.status === 'classified');
+
+    return vouchers.map(v => {
+      const author = this.getUserById(v.userId || 'usr_kevin');
+      const cat = budget?.categories?.find(c => c.id === v.categoryId);
+      const item = cat?.items?.find(i => i.id === v.itemId);
+
+      return {
+        ...v,
+        authorName: author?.name || 'Usuario',
+        authorEmail: author?.email || '',
+        categoryName: cat?.name || 'Sin Categoría',
+        categoryIcon: cat?.icon || 'Folder',
+        itemName: item?.name || 'Gasto no asignado a partida específica'
+      };
+    });
+  },
+
   deleteVoucher(voucherId, userId) {
     let vouchers = this.getVouchers();
     const target = vouchers.find(v => v.id === voucherId);
     if (!target) return false;
-    if (userId && (target.userId || 'usr_kevin') !== userId) {
-      throw new Error('No tienes autorización para eliminar este comprobante.');
+
+    // Permitir borrar si es el autor del gasto O si es el propietario del presupuesto
+    const isAuthor = (target.userId || 'usr_kevin') === userId;
+    let isBudgetOwner = false;
+    if (target.budgetId) {
+      const budget = this.getRawBudgetById(target.budgetId);
+      if (budget && (budget.userId || 'usr_kevin') === userId) {
+        isBudgetOwner = true;
+      }
     }
+
+    if (userId && !isAuthor && !isBudgetOwner) {
+      throw new Error('No tienes autorización para eliminar este gasto.');
+    }
+
     vouchers = vouchers.filter(v => v.id !== voucherId);
     this.saveVouchers(vouchers);
     firestoreSync.deleteVoucher(voucherId);
@@ -799,7 +839,7 @@ export const storage = {
 
   // ---------------- USUARIOS Y AUTENTICACIÓN ----------------
   getUsers() {
-    return readJSON(USERS_FILE, [
+    const defaultUsers = [
       {
         id: 'usr_kevin',
         email: 'k25daniel@gmail.com',
@@ -810,24 +850,29 @@ export const storage = {
         picture: 'https://lh3.googleusercontent.com/a/ACg8ocK0eWOiPFrRlNt7ypIsw-tOb7vNSteKX4hxQUpvjhw-NMrQvelHuQ=s96-c',
         pin: '1234'
       }
-    ]);
+    ];
+    const data = readJSON(USERS_FILE, defaultUsers);
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.users)) return data.users;
+    return defaultUsers;
   },
 
   getUserById(id) {
     if (!id) return null;
     const users = this.getUsers();
-    return users.find(u => u.id === id) || null;
+    return Array.isArray(users) ? (users.find(u => u.id === id) || null) : null;
   },
 
   getUserByEmail(email) {
     if (!email) return null;
     const normalized = email.toLowerCase().trim();
     const users = this.getUsers();
-    return users.find(u => u.email.toLowerCase().trim() === normalized) || null;
+    return Array.isArray(users) ? (users.find(u => u.email.toLowerCase().trim() === normalized) || null) : null;
   },
 
   saveUser(userData) {
-    const users = this.getUsers();
+    let users = this.getUsers();
+    if (!Array.isArray(users)) users = [];
     const email = (userData.email || '').toLowerCase().trim();
     let user = users.find(u => u.email.toLowerCase().trim() === email || u.id === userData.id);
 
@@ -839,10 +884,11 @@ export const storage = {
         email,
         name: userData.name || email.split('@')[0],
         avatar: userData.avatar || '👤',
-        familyGroupId: userData.familyGroupId || 'fam_bagnarello',
-        role: userData.role || 'member',
+        familyGroupId: userData.familyGroupId || 'fam_default',
+        role: userData.role || 'user',
         picture: userData.picture || null,
-        createdAt: new Date().toISOString(),
+        pin: userData.pin || null,
+        createdAt: userData.createdAt || new Date().toISOString(),
         ...userData
       };
       users.push(user);

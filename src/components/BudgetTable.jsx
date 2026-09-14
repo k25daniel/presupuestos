@@ -46,7 +46,8 @@ export function BudgetTable({
   onAddCategory,
   onDeleteCategory,
   onCloneBudget,
-  onOpenShareBudget
+  onOpenShareBudget,
+  onOpenCloneBudget
 }) {
   const [addingItemInCat, setAddingItemInCat] = useState(null);
   const [newItemName, setNewItemName] = useState('');
@@ -120,12 +121,9 @@ export function BudgetTable({
           <button 
             type="button"
             className="btn btn-secondary"
-            onClick={() => {
-              const nextMonth = prompt('Ingresa el mes o nombre para la copia:', `${budget?.name} - Copia`);
-              if (nextMonth) {
-                onCloneBudget(currentMonth, nextMonth);
-              }
-            }}
+            onClick={onOpenCloneBudget}
+            title="Duplicar este presupuesto a otro mes"
+            style={{ gap: '6px' }}
           >
             <Copy size={15} />
             <span>Duplicar Presupuesto</span>
