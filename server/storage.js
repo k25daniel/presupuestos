@@ -311,22 +311,49 @@ export const storage = {
     }
   },
 
+  canAccessBudget(budgetOrId, userId, requireOwner = false) {
+    if (!userId) return true;
+    const budget = typeof budgetOrId === 'string' ? this.getRawBudgetById(budgetOrId) : budgetOrId;
+    if (!budget) return false;
+
+    const isOwner = (budget.userId || 'usr_kevin') === userId;
+    if (isOwner) return true;
+    if (requireOwner) return false;
+
+    const user = this.getUserById(userId);
+    const userEmail = user?.email?.toLowerCase().trim();
+    if (!userEmail) return false;
+
+    if (Array.isArray(budget.sharedWith)) {
+      return budget.sharedWith.some(item => {
+        const email = (typeof item === 'string' ? item : item.email)?.toLowerCase().trim();
+        return email === userEmail;
+      });
+    }
+
+    return false;
+  },
+
+  getRawBudgetById(id) {
+    const budgets = this.getAllBudgets();
+    return budgets.find(b => b.id === id) || null;
+  },
+
   getBudgetsByMonth(monthStr, userId) {
     const budgets = this.getAllBudgets();
     let filtered = budgets;
     if (userId) {
-      filtered = filtered.filter(b => (b.userId || 'usr_kevin') === userId);
+      filtered = filtered.filter(b => this.canAccessBudget(b, userId, false));
     }
     if (!monthStr) return filtered;
     return filtered.filter(b => b.month === monthStr || b.month === 'none');
   },
 
   getBudgetById(id, userId) {
-    const budgets = this.getAllBudgets();
-    if (userId) {
-      return budgets.find(b => b.id === id && (b.userId || 'usr_kevin') === userId) || null;
-    }
-    return budgets.find(b => b.id === id) || null;
+    const budget = this.getRawBudgetById(id);
+    if (!budget) return null;
+    if (userId && !this.canAccessBudget(budget, userId, false)) return null;
+    return budget;
   },
 
   createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', userId }) {
@@ -342,7 +369,8 @@ export const storage = {
       incomeEstimate: Number(incomeEstimate) || 0,
       createdAt: new Date().toISOString(),
       categories: templateCats,
-      userId: userId || 'usr_kevin'
+      userId: userId || 'usr_kevin',
+      sharedWith: []
     };
 
     budgets.push(newBudget);
@@ -351,9 +379,82 @@ export const storage = {
     return newBudget;
   },
 
+  shareBudget(budgetId, targetEmail, role = 'editor', userId) {
+    if (!targetEmail || typeof targetEmail !== 'string') {
+      throw new Error('Debes ingresar un correo electrónico válido.');
+    }
+    const email = targetEmail.toLowerCase().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('El formato del correo electrónico no es válido.');
+    }
+
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (!budget) {
+      throw new Error('Presupuesto no encontrado.');
+    }
+
+    if (userId && (budget.userId || 'usr_kevin') !== userId) {
+      throw new Error('Solo el creador del presupuesto puede compartirlo.');
+    }
+
+    const ownerUser = this.getUserById(budget.userId || 'usr_kevin');
+    if (ownerUser?.email?.toLowerCase().trim() === email) {
+      throw new Error('No puedes compartir el presupuesto contigo mismo.');
+    }
+
+    if (!Array.isArray(budget.sharedWith)) {
+      budget.sharedWith = [];
+    }
+
+    budget.sharedWith = budget.sharedWith.map(s => typeof s === 'string' ? { email: s.toLowerCase().trim(), role: 'editor', addedAt: new Date().toISOString() } : s);
+
+    const existingIndex = budget.sharedWith.findIndex(s => s.email === email);
+    if (existingIndex >= 0) {
+      budget.sharedWith[existingIndex].role = role;
+    } else {
+      budget.sharedWith.push({
+        email,
+        role: role || 'editor',
+        addedAt: new Date().toISOString()
+      });
+    }
+
+    this.saveBudgets(budgets);
+    return budget;
+  },
+
+  unshareBudget(budgetId, targetEmail, userId) {
+    if (!targetEmail || typeof targetEmail !== 'string') {
+      throw new Error('Correo inválido');
+    }
+    const email = targetEmail.toLowerCase().trim();
+    const budgets = this.getAllBudgets();
+    const budget = budgets.find(b => b.id === budgetId);
+    if (!budget) throw new Error('Presupuesto no encontrado');
+
+    const currentUser = this.getUserById(userId);
+    const currentUserEmail = currentUser?.email?.toLowerCase().trim();
+    const isOwner = (budget.userId || 'usr_kevin') === userId;
+    const isSelfLeaving = currentUserEmail === email;
+
+    if (!isOwner && !isSelfLeaving) {
+      throw new Error('Solo el propietario puede quitar accesos o salir del presupuesto.');
+    }
+
+    if (Array.isArray(budget.sharedWith)) {
+      budget.sharedWith = budget.sharedWith.filter(s => {
+        const sEmail = (typeof s === 'string' ? s : s.email)?.toLowerCase().trim();
+        return sEmail !== email;
+      });
+      this.saveBudgets(budgets);
+    }
+    return budget;
+  },
+
   updateBudget(budgetId, updates, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       if (updates.name) budget.name = updates.name.trim();
       if (updates.currency) budget.currency = updates.currency;
@@ -371,7 +472,7 @@ export const storage = {
     const target = budgets.find(b => b.id === budgetId);
     if (!target) return false;
     if (userId && (target.userId || 'usr_kevin') !== userId) {
-      throw new Error('No tienes autorización para eliminar este presupuesto.');
+      throw new Error('Solo el creador del presupuesto tiene permiso para eliminarlo.');
     }
     budgets = budgets.filter(b => b.id !== budgetId);
     this.saveBudgets(budgets);
@@ -387,7 +488,7 @@ export const storage = {
 
   cloneBudget(sourceBudgetId, targetMonth, newName, userId) {
     const budgets = this.getAllBudgets();
-    const source = budgets.find(b => b.id === sourceBudgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const source = budgets.find(b => b.id === sourceBudgetId && this.canAccessBudget(b, userId, false));
     if (!source) throw new Error('Presupuesto origen no encontrado o no autorizado');
 
     const cloned = JSON.parse(JSON.stringify(source));
@@ -396,6 +497,7 @@ export const storage = {
     cloned.month = targetMonth;
     cloned.createdAt = new Date().toISOString();
     cloned.userId = userId || 'usr_kevin';
+    cloned.sharedWith = [];
 
     budgets.push(cloned);
     this.saveBudgets(budgets);
@@ -406,7 +508,7 @@ export const storage = {
   // ---------------- CATEGORÍAS Y PARTIDAS DE UN PRESUPUESTO ----------------
   addCategory(budgetId, name, icon = 'Folder', userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const newCat = {
         id: 'cat_' + Date.now(),
@@ -423,7 +525,7 @@ export const storage = {
 
   deleteCategory(budgetId, categoryId, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       budget.categories = budget.categories.filter(c => c.id !== categoryId);
       this.saveBudgets(budgets);
@@ -434,7 +536,7 @@ export const storage = {
 
   addBudgetItem(budgetId, categoryId, name, budgeted = 0, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
       if (cat) {
@@ -453,7 +555,7 @@ export const storage = {
 
   updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
       const item = cat?.items.find(i => i.id === itemId);
@@ -468,7 +570,7 @@ export const storage = {
 
   deleteBudgetItem(budgetId, categoryId, itemId, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
       if (cat) {
@@ -482,7 +584,7 @@ export const storage = {
 
   updateIncome(budgetId, amount, userId) {
     const budgets = this.getAllBudgets();
-    const budget = budgets.find(b => b.id === budgetId && (!userId || (b.userId || 'usr_kevin') === userId));
+    const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       budget.incomeEstimate = Number(amount) || 0;
       this.saveBudgets(budgets);

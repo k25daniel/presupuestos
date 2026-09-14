@@ -9,6 +9,7 @@ import { RulesManagerModal } from './components/RulesManagerModal';
 import { ConnectSourcesModal } from './components/ConnectSourcesModal';
 import { CreateBudgetModal } from './components/CreateBudgetModal';
 import { AddExpenseModal } from './components/AddExpenseModal';
+import { ShareBudgetModal } from './components/ShareBudgetModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePinModal } from './components/ChangePinModal';
 import { Loader2, Wallet, Plus } from 'lucide-react';
@@ -39,6 +40,7 @@ export function App() {
 
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
+  const [showShareBudgetModal, setShowShareBudgetModal] = useState(false);
   const [showConnectSourcesModal, setShowConnectSourcesModal] = useState(false);
   const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
@@ -153,6 +155,18 @@ export function App() {
     } catch (err) {
       alert('Error duplicando presupuesto: ' + err.message);
     }
+  };
+
+  const handleShareBudget = async (budgetId, targetEmail, role) => {
+    const updated = await api.shareBudget(budgetId, targetEmail, role);
+    await loadData();
+    return updated;
+  };
+
+  const handleUnshareBudget = async (budgetId, targetEmail) => {
+    const updated = await api.unshareBudget(budgetId, targetEmail);
+    await loadData();
+    return updated;
   };
 
   // Manejo de Partidas y Categorías dentro del presupuesto activo
@@ -307,8 +321,6 @@ export function App() {
     );
   }
 
-  const pendingVouchers = vouchers.filter(v => v.status === 'pending');
-
   return (
     <div className="app-container">
       {/* Barra de Navegación con Selector Dinámico de Presupuestos y Perfil */}
@@ -319,11 +331,8 @@ export function App() {
         activeBudgetId={activeBudgetId}
         onSelectBudget={handleSelectBudget}
         onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
-        pendingVouchersCount={pendingVouchers.length}
-        onOpenVouchers={() => setShowVouchersModal(true)}
-        onOpenRules={() => setShowRulesModal(true)}
-        onOpenConnectSources={() => setShowConnectSourcesModal(true)}
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
+        onOpenShareBudget={() => setShowShareBudgetModal(true)}
         currentUser={currentUser}
         onOpenChangePin={() => setShowChangePinModal(true)}
         onLogout={handleLogout}
@@ -338,65 +347,6 @@ export function App() {
         onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
         onDeleteBudget={handleDeleteBudget}
       />
-
-      {/* Banner de Notificación de Comprobantes Pendientes */}
-      {pendingVouchers.length > 0 && (
-        <div
-          style={{
-            marginBottom: '24px',
-            padding: '16px 22px',
-            background: 'linear-gradient(90deg, rgba(99, 102, 241, 0.18) 0%, rgba(16, 185, 129, 0.18) 100%)',
-            border: '1px solid rgba(99, 102, 241, 0.4)',
-            borderRadius: 'var(--radius-lg)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '14px',
-            boxShadow: '0 4px 20px rgba(99, 102, 241, 0.12)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              color: 'white',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '1rem',
-              boxShadow: '0 4px 12px rgba(99, 102, 241, 0.4)'
-            }}>
-              {pendingVouchers.length}
-            </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#f8fafc' }}>
-                {pendingVouchers.length === 1 
-                  ? `Voucher digital capturado: "${pendingVouchers[0].merchant}" (${pendingVouchers[0].currency === 'USD' ? '$' : '₡'} ${pendingVouchers[0].amount.toLocaleString('es-CR')})`
-                  : `Tienes ${pendingVouchers.length} nuevos comprobantes digitales capturados listos para revisar`}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                Verifica los datos extraídos automáticamente del correo o Apple Pay y cárgalos a tu presupuesto con un clic.
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setShowVouchersModal(true)}
-            style={{ padding: '9px 18px', gap: '8px', fontSize: '0.88rem' }}
-          >
-            <span>Verificar y Cargar Gastos</span>
-            <span style={{ background: 'rgba(255,255,255,0.25)', padding: '1px 7px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 800 }}>
-              {pendingVouchers.length}
-            </span>
-          </button>
-        </div>
-      )}
 
       {/* Contenido Principal: Tarjetas y Tabla si hay presupuestos, o pantalla de bienvenida si está vacío */}
       {budgets.length === 0 ? (
@@ -448,6 +398,7 @@ export function App() {
             onAddCategory={handleAddCategory}
             onDeleteCategory={handleDeleteCategory}
             onCloneBudget={handleCloneBudget}
+            onOpenShareBudget={() => setShowShareBudgetModal(true)}
           />
         </>
       )}
@@ -458,6 +409,17 @@ export function App() {
           currentMonth={currentMonth}
           onClose={() => setShowCreateBudgetModal(false)}
           onCreateBudget={handleCreateBudget}
+        />
+      )}
+
+      {/* MODAL COMPARTIR PRESUPUESTO */}
+      {showShareBudgetModal && (
+        <ShareBudgetModal
+          budget={activeBudget}
+          currentUser={currentUser}
+          onClose={() => setShowShareBudgetModal(false)}
+          onShare={handleShareBudget}
+          onUnshare={handleUnshareBudget}
         />
       )}
 

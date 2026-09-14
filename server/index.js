@@ -334,19 +334,29 @@ function computeEnrichedBudget(budget, userId) {
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
   const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0);
 
+  const isOwner = (budget.userId || 'usr_kevin') === currentUserId;
+  const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
+  const isShared = sharedWithList.length > 0 || !isOwner;
+  const ownerUser = storage.getUserById(budget.userId || 'usr_kevin');
+
   return {
     ...budget,
     categories: enrichedCategories,
     totalBudgeted,
     totalSpent,
     remaining: totalBudgeted - totalSpent,
-    exchangeRateUsdCrc: settings.exchangeRateUsdCrc || 515
+    exchangeRateUsdCrc: settings.exchangeRateUsdCrc || 515,
+    isOwner,
+    isShared,
+    ownerName: ownerUser?.name || 'Propietario',
+    ownerEmail: ownerUser?.email || '',
+    sharedWith: sharedWithList
   };
 }
 
 // ---------------- ENDPOINTS DE PRESUPUESTOS (PROTEGIDOS CON REQUIRES AUTH) ----------------
 
-// Listar todos los presupuestos del usuario autenticado
+// Listar todos los presupuestos del usuario autenticado (propios y compartidos)
 app.get('/api/budgets', requireAuth, (req, res) => {
   try {
     const { month } = req.query;
@@ -394,6 +404,28 @@ app.post('/api/budgets', requireAuth, (req, res) => {
     res.json(computeEnrichedBudget(created, req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Compartir presupuesto con otro usuario por correo electrónico
+app.post('/api/budgets/:id/share', requireAuth, (req, res) => {
+  try {
+    const { email, role } = req.body;
+    const updated = storage.shareBudget(req.params.id, email, role, req.user.id);
+    res.json(computeEnrichedBudget(updated, req.user.id));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Revocar acceso compartido o salir de un presupuesto compartido
+app.delete('/api/budgets/:id/share/:email', requireAuth, (req, res) => {
+  try {
+    const email = decodeURIComponent(req.params.email);
+    const updated = storage.unshareBudget(req.params.id, email, req.user.id);
+    res.json(computeEnrichedBudget(updated, req.user.id));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

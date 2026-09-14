@@ -24,7 +24,8 @@ import {
   Menu,
   X,
   Sparkles,
-  ShieldCheck
+  ShieldCheck,
+  Users
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -50,11 +51,8 @@ export function Navbar({
   activeBudgetId,
   onSelectBudget,
   onOpenCreateBudget,
-  pendingVouchersCount = 0,
-  onOpenVouchers,
-  onOpenRules,
-  onOpenConnectSources,
   onOpenAddExpense,
+  onOpenShareBudget,
   onOpenChangePin,
   currentUser,
   onLogout,
@@ -335,66 +333,63 @@ export function Navbar({
 
         <button 
           type="button"
-          className="btn btn-vouchers"
-          onClick={onOpenVouchers}
-          title="Bandeja de comprobantes recibidos"
+          className="btn btn-secondary"
+          onClick={onOpenShareBudget}
+          title="Compartir este presupuesto"
+          style={{ gap: '8px' }}
         >
-          <Mail size={18} />
-          <span>Vouchers</span>
-          {pendingVouchersCount > 0 && (
-            <span className="badge-counter">{pendingVouchersCount}</span>
+          <Users size={18} style={{ color: 'var(--accent-indigo)' }} />
+          <span>Compartir</span>
+          {activeBudget?.sharedWith?.length > 0 && (
+            <span style={{
+              background: 'rgba(99, 102, 241, 0.25)',
+              color: 'var(--accent-indigo)',
+              padding: '1px 7px',
+              borderRadius: '10px',
+              fontSize: '0.72rem',
+              fontWeight: 800
+            }}>
+              {activeBudget.sharedWith.length}
+            </span>
           )}
         </button>
       </div>
 
       {/* 4. BOTONES DE ACCIÓN ESCRITORIO (Solo visible en pantallas >= 1024px) */}
       <div className="desktop-only-group">
-        {/* Vouchers */}
-        <button 
-          type="button"
-          className="btn btn-vouchers"
-          onClick={onOpenVouchers}
-          title="Bandeja de comprobantes recibidos"
-        >
-          <Mail size={17} />
-          <span>Vouchers</span>
-          {pendingVouchersCount > 0 && (
-            <span className="badge-counter">{pendingVouchersCount}</span>
-          )}
-        </button>
-
-        {/* Reglas */}
-        <button 
-          type="button"
-          className="btn btn-secondary"
-          onClick={onOpenRules}
-          title="Reglas de auto-categorización"
-        >
-          <Zap size={16} style={{ color: 'var(--accent-amber)' }} />
-          <span>Reglas</span>
-        </button>
-
         {/* Nuevo Gasto Manual */}
         <button 
           type="button"
           className="btn btn-primary"
           onClick={onOpenAddExpense}
-          title="Registrar gasto manual"
+          title="Registrar gasto"
         >
           <PlusCircle size={16} />
-          <span>Nuevo Gasto</span>
+          <span>+ Nuevo Gasto</span>
         </button>
 
-        {/* Conectar Apple Pay / Correo */}
+        {/* Compartir Presupuesto */}
         <button 
           type="button"
           className="btn btn-secondary"
-          onClick={onOpenConnectSources}
-          title="Conectar Apple Pay o Correo"
-          style={{ gap: '6px' }}
+          onClick={onOpenShareBudget}
+          title="Compartir este presupuesto con otra persona"
+          style={{ gap: '7px' }}
         >
-          <Smartphone size={16} style={{ color: 'var(--accent-emerald-light)' }} />
-          <span>Apple Pay / Correo</span>
+          <Users size={16} style={{ color: 'var(--accent-indigo)' }} />
+          <span>Compartir Presupuesto</span>
+          {activeBudget?.sharedWith?.length > 0 && (
+            <span style={{
+              background: 'rgba(99, 102, 241, 0.25)',
+              color: 'var(--accent-indigo)',
+              padding: '1px 7px',
+              borderRadius: '10px',
+              fontSize: '0.72rem',
+              fontWeight: 800
+            }}>
+              {activeBudget.sharedWith.length}
+            </span>
+          )}
         </button>
 
         {/* Perfil de Usuario en Escritorio */}
@@ -527,7 +522,7 @@ export function Navbar({
             {/* Opciones del Menú Móvil */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                Herramientas y Automatización
+                Colaboración
               </div>
 
               <button
@@ -535,23 +530,11 @@ export function Navbar({
                 className="mobile-menu-item"
                 onClick={() => {
                   setShowMobileMenu(false);
-                  onOpenConnectSources();
+                  onOpenShareBudget();
                 }}
               >
-                <Smartphone size={20} style={{ color: 'var(--accent-emerald-light)' }} />
-                <span>Conectar Apple Pay & Correo IMAP</span>
-              </button>
-
-              <button
-                type="button"
-                className="mobile-menu-item"
-                onClick={() => {
-                  setShowMobileMenu(false);
-                  onOpenRules();
-                }}
-              >
-                <Zap size={20} style={{ color: 'var(--accent-amber)' }} />
-                <span>Reglas de Auto-categorización</span>
+                <Users size={20} style={{ color: 'var(--accent-indigo)' }} />
+                <span>Compartir este Presupuesto</span>
               </button>
 
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px', marginBottom: '2px' }}>

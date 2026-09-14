@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, Home, Plane, User, ShoppingCart, Folder } from 'lucide-react';
+import { Plus, Trash2, Home, Plane, User, ShoppingCart, Folder, Users } from 'lucide-react';
 
 const ICON_MAP = {
   Home,
@@ -69,16 +69,38 @@ export function BudgetTabs({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? '#f8fafc' : 'inherit' }}>
-                {b.name}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? '#f8fafc' : 'inherit' }}>
+                  {b.name}
+                </span>
+                {(b.isShared || (b.sharedWith && b.sharedWith.length > 0)) && (
+                  <span
+                    title={b.isOwner === false ? `Compartido por ${b.ownerName || 'Propietario'}` : `Compartido con ${b.sharedWith?.length} personas`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      padding: '1px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      backgroundColor: 'rgba(99, 102, 241, 0.25)',
+                      color: 'var(--accent-indigo)',
+                      border: '1px solid rgba(99, 102, 241, 0.4)'
+                    }}
+                  >
+                    <Users size={10} />
+                    <span>Compartido</span>
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: '0.75rem', opacity: 0.85, fontFamily: 'monospace' }}>
                 {sym} {(b.totalSpent || 0).toLocaleString('es-CR')} / {sym} {(b.totalBudgeted || 0).toLocaleString('es-CR')}
               </div>
             </div>
 
-            {/* Eliminar presupuesto si hay más de 1 */}
-            {budgets.length > 1 && (
+            {/* Eliminar presupuesto si es el propietario y hay más de 1 */}
+            {budgets.length > 1 && b.isOwner !== false && (
               <button
                 className="delete-btn"
                 style={{ padding: '4px', marginLeft: '4px', opacity: isActive ? 0.8 : 0.4 }}

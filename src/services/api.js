@@ -131,6 +131,30 @@ export const api = {
     return res.json();
   },
 
+  async shareBudget(id, email, role = 'editor') {
+    const res = await apiFetch(`/budgets/${id}/share`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, role })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al compartir presupuesto');
+    }
+    return res.json();
+  },
+
+  async unshareBudget(id, email) {
+    const res = await apiFetch(`/budgets/${id}/share/${encodeURIComponent(email)}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Error al quitar acceso compartido');
+    }
+    return res.json();
+  },
+
   // Partidas y Categorías
   async addCategory(budgetId, name, icon) {
     const res = await apiFetch(`/budgets/${budgetId}/category`, {

@@ -17,7 +17,8 @@ import {
   TrendingUp,
   Folder,
   Plane,
-  Sparkles
+  Sparkles,
+  Users
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -44,7 +45,8 @@ export function BudgetTable({
   onAddItem,
   onAddCategory,
   onDeleteCategory,
-  onCloneBudget
+  onCloneBudget,
+  onOpenShareBudget
 }) {
   const [addingItemInCat, setAddingItemInCat] = useState(null);
   const [newItemName, setNewItemName] = useState('');
@@ -104,18 +106,31 @@ export function BudgetTable({
             </div>
           </div>
         </div>
-        <button 
-          className="btn btn-secondary"
-          onClick={() => {
-            const nextMonth = prompt('Ingresa el mes o nombre para la copia:', `${budget?.name} - Copia`);
-            if (nextMonth) {
-              onCloneBudget(currentMonth, nextMonth);
-            }
-          }}
-        >
-          <Copy size={15} />
-          <span>Duplicar Presupuesto</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button 
+            type="button"
+            className="btn btn-secondary"
+            onClick={onOpenShareBudget}
+            style={{ gap: '6px', color: 'var(--accent-indigo)' }}
+            title="Compartir este presupuesto"
+          >
+            <Users size={15} />
+            <span>Compartir</span>
+          </button>
+          <button 
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              const nextMonth = prompt('Ingresa el mes o nombre para la copia:', `${budget?.name} - Copia`);
+              if (nextMonth) {
+                onCloneBudget(currentMonth, nextMonth);
+              }
+            }}
+          >
+            <Copy size={15} />
+            <span>Duplicar Presupuesto</span>
+          </button>
+        </div>
       </div>
 
       {/* Estado vacío cuando no hay categorías */}
