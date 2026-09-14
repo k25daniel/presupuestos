@@ -334,7 +334,7 @@ function computeEnrichedBudget(budget, userId) {
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
   const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0);
 
-  const isOwner = (budget.userId || 'usr_kevin') === currentUserId;
+  const isOwner = (budget.userId || 'usr_kevin') === userId;
   const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
   const isShared = sharedWithList.length > 0 || !isOwner;
   const ownerUser = storage.getUserById(budget.userId || 'usr_kevin');

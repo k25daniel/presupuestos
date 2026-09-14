@@ -147,6 +147,20 @@ export const TEMPLATES = {
 };
 
 // Presupuestos iniciales: completamente en blanco por defecto (0 presupuestos precargados)
+function mergeCollections(localArr = [], cloudArr = []) {
+  const map = new Map();
+  (localArr || []).forEach(item => {
+    if (item && item.id) map.set(item.id, item);
+  });
+  (cloudArr || []).forEach(item => {
+    if (item && item.id) {
+      const existing = map.get(item.id);
+      map.set(item.id, { ...existing, ...item });
+    }
+  });
+  return Array.from(map.values());
+}
+
 export const DEFAULT_BUDGETS = [];
 
 export const storage = {
@@ -161,13 +175,46 @@ export const storage = {
       };
       await firestoreSync.init(localData);
       const cloud = await firestoreSync.fetchAll();
+
       if (cloud) {
-        if (Array.isArray(cloud.users)) writeJSON(USERS_FILE, cloud.users);
-        if (Array.isArray(cloud.budgets)) writeJSON(BUDGETS_FILE, cloud.budgets);
-        if (Array.isArray(cloud.vouchers)) writeJSON(VOUCHERS_FILE, cloud.vouchers);
-        if (Array.isArray(cloud.rules)) writeJSON(RULES_FILE, cloud.rules);
-        if (cloud.settings) writeJSON(SETTINGS_FILE, cloud.settings);
-        console.log('✓ Memoria sincronizada con Firebase Cloud Firestore.');
+        // 1. Presupuestos: merge inteligente bidireccional (nunca borrar datos existentes)
+        const mergedBudgets = mergeCollections(localData.budgets, cloud.budgets);
+        writeJSON(BUDGETS_FILE, mergedBudgets);
+        if (Array.isArray(localData.budgets) && localData.budgets.length > 0) {
+          localData.budgets.forEach(b => {
+            if (!cloud.budgets?.some(cb => cb.id === b.id)) {
+              firestoreSync.saveBudget(b);
+            }
+          });
+        }
+
+        // 2. Usuarios: merge sin pérdida
+        const mergedUsers = mergeCollections(localData.users, cloud.users);
+        writeJSON(USERS_FILE, mergedUsers);
+        if (Array.isArray(localData.users) && localData.users.length > 0) {
+          localData.users.forEach(u => {
+            if (!cloud.users?.some(cu => cu.id === u.id)) {
+              firestoreSync.saveUser(u);
+            }
+          });
+        }
+
+        // 3. Vouchers: merge sin pérdida
+        const mergedVouchers = mergeCollections(localData.vouchers, cloud.vouchers);
+        writeJSON(VOUCHERS_FILE, mergedVouchers);
+
+        // 4. Reglas: merge sin pérdida
+        const mergedRules = mergeCollections(localData.rules, cloud.rules);
+        writeJSON(RULES_FILE, mergedRules);
+
+        // 5. Configuración: conservar y respaldar
+        if (cloud.settings) {
+          writeJSON(SETTINGS_FILE, { ...localData.settings, ...cloud.settings });
+        } else if (localData.settings) {
+          firestoreSync.saveSettings(localData.settings);
+        }
+
+        console.log(`✓ Base de datos sincronizada: ${mergedBudgets.length} presupuestos, ${mergedUsers.length} usuarios.`);
       }
     } catch (e) {
       console.warn('Advertencia en init de storage:', e.message);

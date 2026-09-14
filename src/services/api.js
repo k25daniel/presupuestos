@@ -70,13 +70,19 @@ export const api = {
   // Presupuestos Dinámicos
   async getBudgets(month = '') {
     const res = await apiFetch(`/budgets?month=${month}`);
-    if (!res.ok) throw new Error('Error al obtener presupuestos');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al obtener presupuestos');
+    }
     return res.json();
   },
 
   async getBudget(id) {
     const res = await apiFetch(`/budgets/${id}`);
-    if (!res.ok) throw new Error('Error al cargar presupuesto');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al cargar presupuesto');
+    }
     return res.json();
   },
 
@@ -86,7 +92,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ budgetId })
     });
-    if (!res.ok) throw new Error('Error al establecer presupuesto activo');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al establecer presupuesto activo');
+    }
     return res.json();
   },
 
@@ -96,7 +105,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Error al crear presupuesto');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al crear presupuesto');
+    }
     return res.json();
   },
 
@@ -106,7 +118,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Error al actualizar presupuesto');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al actualizar presupuesto');
+    }
     return res.json();
   },
 
