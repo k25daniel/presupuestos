@@ -45,25 +45,25 @@ export function BudgetTabs({
               gap: '10px',
               padding: '10px 16px',
               borderRadius: 'var(--radius-md)',
-              background: isActive ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.04)',
-              border: `1px solid ${isActive ? 'var(--accent-emerald)' : 'var(--border-subtle)'}`,
+              background: isActive ? 'var(--accent-bg)' : 'var(--bg-card)',
+              border: `1px solid ${isActive ? 'var(--accent-color)' : 'var(--border-subtle)'}`,
               color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
-              boxShadow: isActive ? 'var(--shadow-glow-emerald)' : 'none',
+              boxShadow: isActive ? 'var(--shadow-glow-accent)' : 'none',
               flexShrink: 0,
               whiteSpace: 'nowrap'
             }}
           >
             <div style={{
-              width: '30px',
-              height: '30px',
+              width: '28px',
+              height: '28px',
               borderRadius: 'var(--radius-sm)',
-              background: isActive ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255,255,255,0.05)',
+              background: isActive ? 'var(--accent-bg)' : 'rgba(255,255,255,0.04)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isActive ? '#34d399' : 'var(--text-muted)'
+              color: isActive ? 'var(--accent-color)' : 'var(--text-muted)'
             }}>
               <IconComponent size={16} />
             </div>
@@ -133,7 +133,7 @@ export function BudgetTabs({
           whiteSpace: 'nowrap'
         }}
       >
-        <Plus size={16} style={{ color: 'var(--accent-emerald)' }} />
+        <Plus size={16} style={{ color: 'var(--accent-color)' }} />
         <span>Nuevo Presupuesto</span>
       </button>
     </div>

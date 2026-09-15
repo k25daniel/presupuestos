@@ -521,5 +521,23 @@ export const api = {
     const data = await res.json();
     saveAuthSession(data.user, data.token);
     return data.user;
+  },
+
+  async updateUserPreferences(payload) {
+    const res = await apiFetch('/auth/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al guardar preferencias');
+    }
+    const data = await res.json();
+    if (data.user) {
+      const storedToken = getStoredToken();
+      saveAuthSession(data.user, storedToken);
+    }
+    return data.user;
   }
 };

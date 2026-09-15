@@ -266,6 +266,31 @@ export function BudgetTable({
 
             {/* Lista de Partidas */}
             <div className="items-list">
+              {category.items?.length > 0 && (
+                <div className="desktop-only-group" style={{
+                  display: 'grid',
+                  gridTemplateColumns: '2fr 3.4fr 1fr 40px',
+                  gap: '12px',
+                  padding: '6px 14px',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  borderBottom: '1px solid var(--border-subtle)',
+                  marginBottom: '4px'
+                }}>
+                  <div>Partida</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 1fr', gap: '12px' }}>
+                    <div>Presupuestado</div>
+                    <div>Gastado Real</div>
+                    <div>Disponible</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>% Ejecución</div>
+                  <div></div>
+                </div>
+              )}
+
               {category.items?.length === 0 ? (
                 <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
                   No hay partidas en esta categoría aún. Agrega una abajo.
@@ -283,13 +308,13 @@ export function BudgetTable({
                       <div key={item.id} className="item-row">
                         {/* Nombre y Tag de Vouchers */}
                         <div className="item-name-cell">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 600 }}>{item.name}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
+                            <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>{item.name}</span>
                             {hasExpenses && (
                               <button 
                                 type="button"
                                 className="voucher-tag" 
-                                title="Ver quién, cuándo y cómo se gastó esta partida"
+                                title="Ver gastos asignados a esta partida"
                                 onClick={() => setSelectedItemForVouchers({
                                   ...item,
                                   categoryName: category.name,
@@ -297,16 +322,9 @@ export function BudgetTable({
                                 })}
                                 style={{ 
                                   cursor: 'pointer',
-                                  background: 'rgba(99, 102, 241, 0.22)',
-                                  color: '#a5b4fc',
-                                  border: '1px solid rgba(99, 102, 241, 0.4)',
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '4px'
+                                  gap: '3px'
                                 }}
                               >
                                 <span>{vCount} gasto{vCount > 1 ? 's' : ''}</span>
@@ -314,82 +332,107 @@ export function BudgetTable({
                               </button>
                             )}
                           </div>
+
+                          {/* Botón eliminar en cabecera móvil */}
+                          <div className="mobile-only-row">
+                            <button
+                              className="delete-btn"
+                              title="Eliminar partida"
+                              onClick={() => onDeleteItem({
+                                categoryId: category.id,
+                                itemId: item.id
+                              })}
+                              style={{ padding: '4px' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
                         </div>
 
-                        {/* Presupuestado Editable */}
-                        <div>
-                          <input
-                            type="number"
-                            className="item-input-budgeted"
-                            defaultValue={itemBudgeted}
-                            onBlur={(e) => {
-                              const val = Number(e.target.value);
-                              if (val !== itemBudgeted) {
-                                onUpdateItem({
-                                  categoryId: category.id,
-                                  itemId: item.id,
-                                  budgeted: val
-                                });
-                              }
-                            }}
-                          />
+                        {/* Bloque de estadísticas y montos */}
+                        <div className="item-stats-grid">
+                          {/* Presupuestado Editable */}
+                          <div className="item-cell-wrap">
+                            <span className="mobile-stat-label mobile-only-row">Presupuestado</span>
+                            <input
+                              type="number"
+                              className="item-input-budgeted"
+                              defaultValue={itemBudgeted}
+                              onBlur={(e) => {
+                                const val = Number(e.target.value);
+                                if (val !== itemBudgeted) {
+                                  onUpdateItem({
+                                    categoryId: category.id,
+                                    itemId: item.id,
+                                    budgeted: val
+                                  });
+                                }
+                              }}
+                            />
+                          </div>
+
+                          {/* Gastado Real */}
+                          <div className="item-cell-wrap">
+                            <span className="mobile-stat-label mobile-only-row">Gastado</span>
+                            <div 
+                              className="item-spent-cell"
+                              onClick={() => {
+                                if (hasExpenses) {
+                                  setSelectedItemForVouchers({
+                                    ...item,
+                                    categoryName: category.name,
+                                    categoryId: category.id
+                                  });
+                                }
+                              }}
+                              style={{
+                                cursor: hasExpenses ? 'pointer' : 'default',
+                                textDecoration: hasExpenses ? 'underline dotted var(--accent-color)' : 'none',
+                                color: hasExpenses ? 'var(--accent-color-light)' : 'inherit'
+                              }}
+                              title={hasExpenses ? 'Haz clic para ver qué compras componen esta partida' : ''}
+                            >
+                              {formatMoney(itemSpent)}
+                            </div>
+                          </div>
+
+                          {/* Restante */}
+                          <div className="item-cell-wrap">
+                            <span className="mobile-stat-label mobile-only-row">Disponible</span>
+                            <div className={`item-remaining-cell ${itemRemaining < 0 ? 'negative' : 'positive'}`}>
+                              {formatMoney(itemRemaining)}
+                            </div>
+                          </div>
                         </div>
 
-                        {/* Gastado Real (Clickeable si tiene gastos para ver detalle) */}
-                        <div 
-                          className="item-spent-cell"
-                          onClick={() => {
-                            if (hasExpenses) {
-                              setSelectedItemForVouchers({
-                                ...item,
-                                categoryName: category.name,
-                                categoryId: category.id
-                              });
-                            }
-                          }}
-                          style={{
-                            cursor: hasExpenses ? 'pointer' : 'default',
-                            textDecoration: hasExpenses ? 'underline dotted rgba(99, 102, 241, 0.6)' : 'none',
-                            color: hasExpenses ? '#a5b4fc' : 'inherit'
-                          }}
-                          title={hasExpenses ? 'Haz clic para ver qué compras componen esta partida' : ''}
-                        >
-                          {formatMoney(itemSpent)}
+                        {/* Mini Barra de Porcentaje */}
+                        <div className="item-progress-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'right' }}>
+                            {itemPercent}%
+                          </div>
+                          <div className="progress-track" style={{ height: '4px', margin: 0 }}>
+                            <div 
+                              className={`progress-fill ${itemPercent > 100 ? 'rose' : itemPercent > 85 ? 'amber' : 'accent'}`}
+                              style={{ width: `${Math.min(itemPercent, 100)}%` }}
+                            />
+                          </div>
                         </div>
 
-                      {/* Restante */}
-                      <div className={`item-remaining-cell ${itemRemaining < 0 ? 'negative' : 'positive'}`}>
-                        {formatMoney(itemRemaining)}
+                        {/* Botón Eliminar Desktop */}
+                        <div className="desktop-only-group">
+                          <button
+                            className="delete-btn"
+                            title="Eliminar partida"
+                            onClick={() => onDeleteItem({
+                              categoryId: category.id,
+                              itemId: item.id
+                            })}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
-
-                      {/* Mini Barra de Porcentaje */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'right' }}>
-                          {itemPercent}%
-                        </div>
-                        <div className="progress-track" style={{ height: '4px', margin: 0 }}>
-                          <div 
-                            className={`progress-fill ${itemPercent > 100 ? 'rose' : itemPercent > 85 ? 'amber' : 'emerald'}`}
-                            style={{ width: `${Math.min(itemPercent, 100)}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Botón Eliminar */}
-                      <div>
-                        <button
-                          className="delete-btn"
-                          title="Eliminar partida"
-                          onClick={() => onDeleteItem({
-                            categoryId: category.id,
-                            itemId: item.id
-                          })}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </div>
-                  );
+                    );
                 })
               )}
             </div>

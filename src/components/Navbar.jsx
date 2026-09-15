@@ -25,7 +25,8 @@ import {
   X,
   Sparkles,
   Users,
-  Receipt
+  Receipt,
+  Palette
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -55,6 +56,7 @@ export function Navbar({
   onOpenShareBudget,
   onOpenExpenseHistory,
   onOpenChangePin,
+  onOpenProfileCustomization,
   currentUser,
   onLogout,
   onSwitchUser
@@ -407,23 +409,28 @@ export function Navbar({
 
         {/* Perfil de Usuario en Escritorio */}
         {currentUser && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '6px', borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: '12px' }}>
-            <div
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '6px', borderLeft: '1px solid var(--border-subtle)', paddingLeft: '12px' }}>
+            <button
+              type="button"
+              onClick={onOpenProfileCustomization}
+              title="Personalizar tema, colores y perfil"
               style={{
-                padding: '6px 12px',
+                padding: '5px 12px 5px 8px',
                 borderRadius: 'var(--radius-full)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid var(--border-subtle)'
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-subtle)',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
               }}
             >
               {currentUser.picture ? (
                 <img
                   src={currentUser.picture}
                   alt={currentUser.name}
-                  style={{ width: '22px', height: '22px', borderRadius: '50%', objectFit: 'cover' }}
+                  style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
                 />
               ) : (
                 <span style={{ fontSize: '1rem' }}>{currentUser.avatar || '👨‍💼'}</span>
@@ -432,21 +439,11 @@ export function Navbar({
                 <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {currentUser.name ? currentUser.name.split(' ')[0] : 'Usuario'}
                 </span>
-                <span style={{ fontSize: '0.68rem', color: 'var(--accent-cyan)' }}>
-                  {currentUser.email ? currentUser.email.split('@')[0] : ''}
+                <span style={{ fontSize: '0.68rem', color: 'var(--accent-color)', fontWeight: 600 }}>
+                  Personalizar
                 </span>
               </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onOpenChangePin}
-              title="Cambiar PIN o contraseña"
-              style={{ padding: '8px 12px', fontSize: '0.82rem' }}
-            >
-              <Lock size={14} />
-              <span>PIN</span>
+              <Palette size={14} style={{ color: 'var(--accent-color)', marginLeft: '2px' }} />
             </button>
 
             <button
@@ -455,8 +452,8 @@ export function Navbar({
               onClick={onLogout}
               title="Cerrar sesión segura"
               style={{
-                color: '#fb7185',
-                borderColor: 'rgba(244, 63, 94, 0.35)',
+                color: 'var(--accent-rose)',
+                borderColor: 'rgba(244, 63, 94, 0.3)',
                 background: 'rgba(244, 63, 94, 0.08)',
                 padding: '8px 12px',
                 fontSize: '0.82rem'
@@ -535,6 +532,32 @@ export function Navbar({
             {/* Opciones del Menú Móvil */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+                Personalización & Estilo
+              </div>
+
+              <button
+                type="button"
+                className="mobile-menu-item"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  onOpenProfileCustomization();
+                }}
+                style={{
+                  background: 'var(--accent-bg)',
+                  borderColor: 'var(--accent-border)',
+                  color: 'var(--text-primary)'
+                }}
+              >
+                <Palette size={20} style={{ color: 'var(--accent-color)' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                  <span style={{ fontWeight: 700 }}>Personalizar Estilo & Colores</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Elige colores, negro OLED y espaciado
+                  </span>
+                </div>
+              </button>
+
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '8px', marginBottom: '2px' }}>
                 Acciones del Presupuesto
               </div>
 

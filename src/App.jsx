@@ -14,7 +14,9 @@ import { ExpenseHistoryModal } from './components/ExpenseHistoryModal';
 import { CloneBudgetModal } from './components/CloneBudgetModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ChangePinModal } from './components/ChangePinModal';
-import { Loader2, Wallet, Plus, Copy, Sparkles } from 'lucide-react';
+import { ProfileCustomizationModal } from './components/ProfileCustomizationModal';
+import { useTheme } from './hooks/useTheme';
+import { Loader2, Wallet, Plus, Copy, Sparkles, Receipt } from 'lucide-react';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -69,6 +71,9 @@ export function App() {
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [showChangePinModal, setShowChangePinModal] = useState(false);
+  const [showProfileCustomizationModal, setShowProfileCustomizationModal] = useState(false);
+
+  const themeState = useTheme(currentUser, setCurrentUser);
 
   // Carga de datos
   const loadData = useCallback(async () => {
@@ -413,6 +418,7 @@ export function App() {
         onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
         currentUser={currentUser}
         onOpenChangePin={() => setShowChangePinModal(true)}
+        onOpenProfileCustomization={() => setShowProfileCustomizationModal(true)}
         onLogout={handleLogout}
         onSwitchUser={handleSwitchUser}
       />
@@ -632,6 +638,62 @@ export function App() {
       {showChangePinModal && (
         <ChangePinModal onClose={() => setShowChangePinModal(false)} />
       )}
+
+      {/* MODAL PERSONALIZACIÓN DE PERFIL Y TEMA */}
+      {showProfileCustomizationModal && (
+        <ProfileCustomizationModal
+          currentUser={currentUser}
+          themeState={themeState}
+          onClose={() => setShowProfileCustomizationModal(false)}
+          onOpenChangePin={() => setShowChangePinModal(true)}
+          onLogout={handleLogout}
+          onUserUpdated={setCurrentUser}
+        />
+      )}
+
+      {/* BARRA FLOTANTE RÁPIDA PARA CELULARES (Acceso con el pulgar) */}
+      <div 
+        className="mobile-only-row"
+        style={{
+          position: 'fixed',
+          bottom: '14px',
+          left: '14px',
+          right: '14px',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          maxWidth: '440px',
+          margin: '0 auto',
+          background: 'var(--bg-glass)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          padding: '6px 8px',
+          borderRadius: 'var(--radius-full)',
+          border: '1px solid var(--border-subtle)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.5)'
+        }}
+      >
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setShowAddExpenseModal(true)}
+          style={{ flex: 1.4, height: '44px', borderRadius: 'var(--radius-full)', fontSize: '0.88rem' }}
+        >
+          <Plus size={18} />
+          <span>+ Nuevo Gasto</span>
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => setShowExpenseHistoryModal(true)}
+          style={{ flex: 1, height: '44px', borderRadius: 'var(--radius-full)', fontSize: '0.84rem' }}
+        >
+          <Receipt size={16} style={{ color: 'var(--accent-color)' }} />
+          <span>Historial</span>
+        </button>
+      </div>
     </div>
   );
 }

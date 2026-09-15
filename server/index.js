@@ -167,6 +167,33 @@ app.post('/api/auth/change-pin', requireAuth, (req, res) => {
   res.json({ success: true, message: 'PIN actualizado y encriptado exitosamente' });
 });
 
+app.patch('/api/auth/preferences', requireAuth, (req, res) => {
+  const userId = req.user.id;
+  const { preferences, avatar, name } = req.body;
+
+  const user = storage.getUserById(userId);
+  if (!user) {
+    return res.status(404).json({ error: 'Usuario no encontrado' });
+  }
+
+  if (preferences && typeof preferences === 'object') {
+    user.preferences = {
+      ...(user.preferences || {}),
+      ...preferences
+    };
+  }
+  if (avatar && typeof avatar === 'string') {
+    user.avatar = avatar.trim();
+  }
+  if (name && typeof name === 'string' && name.trim()) {
+    user.name = name.trim();
+  }
+
+  const updatedUser = storage.saveUser(user);
+  const { pin, password, ...safeUser } = updatedUser;
+  res.json({ success: true, user: safeUser });
+});
+
 app.post('/api/auth/logout', (req, res) => {
   res.json({ success: true, message: 'Sesión cerrada correctamente' });
 });

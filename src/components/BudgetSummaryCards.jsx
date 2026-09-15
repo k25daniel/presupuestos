@@ -35,10 +35,10 @@ export function BudgetSummaryCards({
   return (
     <div className="kpi-grid">
       {/* Fondo / Meta Proyectada */}
-      <div className="glass-panel kpi-card" style={{ '--kpi-color': '#10b981', '--kpi-bg': 'rgba(16, 185, 129, 0.12)' }}>
+      <div className="glass-panel kpi-card" style={{ '--kpi-color': 'var(--accent-color)', '--kpi-bg': 'var(--accent-bg)' }}>
         <div className="kpi-header">
           <span className="kpi-title">Fondo / Meta Asignada</span>
-          <div className="kpi-icon-wrap">
+          <div className="kpi-icon-wrap" style={{ background: 'var(--accent-bg)', color: 'var(--accent-color)' }}>
             <DollarSign size={18} />
           </div>
         </div>
@@ -101,8 +101,8 @@ export function BudgetSummaryCards({
         className="glass-panel kpi-card" 
         onClick={onOpenExpenseHistory}
         style={{ 
-          '--kpi-color': '#6366f1', 
-          '--kpi-bg': 'rgba(99, 102, 241, 0.12)',
+          '--kpi-color': 'var(--accent-color)', 
+          '--kpi-bg': 'var(--accent-bg)',
           cursor: onOpenExpenseHistory ? 'pointer' : 'default',
           transition: 'all 0.15s ease'
         }}
@@ -111,10 +111,10 @@ export function BudgetSummaryCards({
         <div className="kpi-header">
           <span className="kpi-title">Gastado Real</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.72rem', color: 'var(--accent-indigo)', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--accent-color)', fontWeight: 700 }}>
               Ver Historial ↗
             </span>
-            <div className="kpi-icon-wrap">
+            <div className="kpi-icon-wrap" style={{ background: 'var(--accent-bg)', color: 'var(--accent-color)' }}>
               <TrendingDown size={18} />
             </div>
           </div>
