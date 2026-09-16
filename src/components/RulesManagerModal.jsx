@@ -249,7 +249,7 @@ export function RulesManagerModal({
                   </div>
 
                   <div>
-                    <label className="form-label">Categoría / Partida</label>
+                    <label className="form-label">Categoría / Subcategoría</label>
                     <select
                       className="select-input"
                       value={categoryId}

@@ -369,6 +369,7 @@ function computeEnrichedBudget(budget, userId) {
       totalSpent: catSpent,
       remaining: catBudgeted - catSpent,
       items: enrichedItems,
+      subcategories: enrichedItems,
       unassignedSpent,
       unassignedVouchers: unassignedVouchers.map(v => {
         const author = storage.getUserById(v.userId || 'usr_kevin');
@@ -406,6 +407,62 @@ function computeEnrichedBudget(budget, userId) {
 
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
   const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0) + otherSpent;
+  const remaining = totalBudgeted - totalSpent;
+
+  // Cálculo de métricas temporales y prorrateo dinámico de gasto diario
+  const now = new Date();
+  const currentCalYear = now.getFullYear();
+  const currentCalMonth = now.getMonth() + 1; // 1-12
+  const currentCalDay = now.getDate();
+
+  let targetYear = currentCalYear;
+  let targetMonth = currentCalMonth;
+  let isCurrentMonth = true;
+
+  if (budget.month && budget.month !== 'none' && budget.month.includes('-')) {
+    const parts = budget.month.split('-');
+    targetYear = parseInt(parts[0], 10) || currentCalYear;
+    targetMonth = parseInt(parts[1], 10) || currentCalMonth;
+    isCurrentMonth = (targetYear === currentCalYear && targetMonth === currentCalMonth);
+  }
+
+  const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  let currentDay = currentCalDay;
+  let daysRemaining = 1;
+  let daysElapsed = currentCalDay;
+
+  if (isCurrentMonth) {
+    currentDay = Math.min(currentCalDay, daysInMonth);
+    daysElapsed = currentDay;
+    daysRemaining = Math.max((daysInMonth - currentDay) + 1, 1);
+  } else if (targetYear < currentCalYear || (targetYear === currentCalYear && targetMonth < currentCalMonth)) {
+    currentDay = daysInMonth;
+    daysElapsed = daysInMonth;
+    daysRemaining = 0;
+  } else {
+    currentDay = 0;
+    daysElapsed = 0;
+    daysRemaining = daysInMonth;
+  }
+
+  let dailyAllowance = 0;
+  if (daysRemaining > 0 && remaining > 0) {
+    dailyAllowance = remaining / daysRemaining;
+  }
+
+  const timeElapsedPercent = daysInMonth > 0 ? Math.min(Math.round((daysElapsed / daysInMonth) * 100), 100) : 0;
+  const consumptionPercent = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
+
+  let paceStatus = 'healthy';
+  if (consumptionPercent > 100) {
+    paceStatus = 'overbudget';
+  } else if (isCurrentMonth && consumptionPercent > (timeElapsedPercent + 15)) {
+    paceStatus = 'warning';
+  } else if (consumptionPercent >= 80) {
+    paceStatus = 'caution';
+  } else {
+    paceStatus = 'healthy';
+  }
 
   const isOwner = (budget.userId || 'usr_kevin') === userId;
   const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
@@ -414,10 +471,21 @@ function computeEnrichedBudget(budget, userId) {
 
   return {
     ...budget,
+    isMain: Boolean(budget.isMain),
+    nature: budget.nature || 'esencial',
     categories: enrichedCategories,
     totalBudgeted,
     totalSpent,
-    remaining: totalBudgeted - totalSpent,
+    remaining,
+    dailyAllowance: Math.round(dailyAllowance * 100) / 100,
+    daysInMonth,
+    currentDay,
+    daysRemaining,
+    daysElapsed,
+    timeElapsedPercent,
+    consumptionPercent,
+    paceStatus,
+    isCurrentMonth,
     exchangeRateUsdCrc: settings.exchangeRateUsdCrc || 515,
     isOwner,
     isShared,
@@ -557,11 +625,13 @@ app.delete('/api/budgets/:id/category/:catId', requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/budgets/:id/item', requireAuth, (req, res) => {
+// Guardar o actualizar Subcategoría (compatible con item y subcategory)
+const handleSaveSubcategory = (req, res) => {
   try {
-    const { categoryId, itemId, name, budgeted } = req.body;
-    if (itemId) {
-      storage.updateBudgetItem(req.params.id, categoryId, itemId, budgeted, req.user.id);
+    const { categoryId, itemId, subcategoryId, name, budgeted } = req.body;
+    const targetItemId = subcategoryId || itemId;
+    if (targetItemId) {
+      storage.updateBudgetItem(req.params.id, categoryId, targetItemId, budgeted, req.user.id);
     } else {
       storage.addBudgetItem(req.params.id, categoryId, name, budgeted, req.user.id);
     }
@@ -569,16 +639,22 @@ app.post('/api/budgets/:id/item', requireAuth, (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+};
+app.post('/api/budgets/:id/item', requireAuth, handleSaveSubcategory);
+app.post('/api/budgets/:id/subcategory', requireAuth, handleSaveSubcategory);
 
-app.delete('/api/budgets/:id/category/:catId/item/:itemId', requireAuth, (req, res) => {
+// Eliminar Subcategoría
+const handleDeleteSubcategory = (req, res) => {
   try {
-    storage.deleteBudgetItem(req.params.id, req.params.catId, req.params.itemId, req.user.id);
+    const targetItemId = req.params.subId || req.params.itemId;
+    storage.deleteBudgetItem(req.params.id, req.params.catId, targetItemId, req.user.id);
     res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+};
+app.delete('/api/budgets/:id/category/:catId/item/:itemId', requireAuth, handleDeleteSubcategory);
+app.delete('/api/budgets/:id/category/:catId/subcategory/:subId', requireAuth, handleDeleteSubcategory);
 
 app.post('/api/budgets/:id/income', requireAuth, (req, res) => {
   try {

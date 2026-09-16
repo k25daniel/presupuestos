@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from './services/api';
 import { Navbar } from './components/Navbar';
+import { BudgetStoriesBar } from './components/BudgetStoriesBar';
 import { BudgetTabs } from './components/BudgetTabs';
 import { BudgetSummaryCards } from './components/BudgetSummaryCards';
 import { BudgetTable } from './components/BudgetTable';
@@ -251,7 +252,7 @@ export function App() {
     return updated;
   };
 
-  // Manejo de Partidas y Categorías dentro del presupuesto activo
+  // Manejo de Subcategorías y Categorías dentro del presupuesto activo
   const handleAddItem = async (payload) => {
     if (!activeBudget) return;
     try {
@@ -261,7 +262,7 @@ export function App() {
       });
       await loadData();
     } catch (err) {
-      alert('Error guardando partida: ' + err.message);
+      alert('Error guardando subcategoría: ' + err.message);
     }
   };
 
@@ -274,7 +275,7 @@ export function App() {
       });
       await loadData();
     } catch (err) {
-      alert('Error actualizando partida: ' + err.message);
+      alert('Error actualizando subcategoría: ' + err.message);
     }
   };
 
@@ -284,7 +285,7 @@ export function App() {
       await api.deleteItem(activeBudget.id, payload.categoryId, payload.itemId);
       await loadData();
     } catch (err) {
-      alert('Error eliminando partida: ' + err.message);
+      alert('Error eliminando subcategoría: ' + err.message);
     }
   };
 
@@ -423,7 +424,15 @@ export function App() {
         onSwitchUser={handleSwitchUser}
       />
 
-      {/* Pestañas de Presupuestos Activos (Sin vista consolidada) */}
+      {/* Historias visuales de Presupuestos (Estilo Instagram / WhatsApp) */}
+      <BudgetStoriesBar
+        budgets={budgets}
+        activeBudgetId={activeBudgetId}
+        onSelectBudget={handleSelectBudget}
+        onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
+      />
+
+      {/* Pestañas de Presupuestos Activos */}
       <BudgetTabs
         budgets={budgets}
         activeBudgetId={activeBudgetId}
@@ -514,14 +523,15 @@ export function App() {
         )
       ) : (
         <>
-          {/* Tarjetas KPI de Resumen del Presupuesto Activo */}
+          {/* Tarjetas KPI y Visuales de Resumen del Presupuesto Activo */}
           <BudgetSummaryCards
             budget={activeBudget}
+            allBudgets={budgets}
             onUpdateIncome={handleUpdateIncome}
             onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
           />
 
-          {/* Tabla de Categorías y Partidas del Presupuesto Activo */}
+          {/* Tabla de Categorías y Subcategorías del Presupuesto Activo */}
           <BudgetTable
             budget={activeBudget}
             currentMonth={currentMonth}

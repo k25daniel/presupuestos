@@ -913,7 +913,32 @@ body {
   to { transform: translateY(0); }
 }
 
-/* Horizontal scrollbar styling for budget tabs */
-.budget-tabs-container::-webkit-scrollbar {
+/* Horizontal scrollbar styling for budget tabs & stories */
+.budget-tabs-container::-webkit-scrollbar,
+.budget-stories-bar::-webkit-scrollbar {
   display: none;
 }
+
+.budget-stories-bar {
+  scrollbar-width: none;
+}
+
+/* Completion Radial & Daily Allowance Cards */
+.completion-radial-card,
+.daily-allowance-card {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.completion-radial-card:hover,
+.daily-allowance-card:hover {
+  border-color: var(--border-highlight);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 640px) {
+  .completion-radial-card,
+  .daily-allowance-card {
+    padding: 14px 12px;
+  }
+}
+

@@ -174,7 +174,7 @@ export function BudgetTable({
             Presupuesto en Blanco
           </h4>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '440px', margin: '0 auto 20px auto', lineHeight: 1.5 }}>
-            Este presupuesto no tiene categorías todavía. Comienza creando una categoría para organizar y registrar tus partidas y gastos.
+            Este presupuesto no tiene categorías todavía. Comienza creando una categoría para organizar y registrar tus subcategorías y gastos.
           </p>
           <button 
             type="button"
@@ -211,7 +211,7 @@ export function BudgetTable({
                 <div>
                   <h3 className="category-name">{category.name}</h3>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    {category.items?.length || 0} partidas
+                    {(category.subcategories || category.items)?.length || 0} subcategorías
                   </div>
                 </div>
               </div>
@@ -264,9 +264,9 @@ export function BudgetTable({
               </div>
             </div>
 
-            {/* Lista de Partidas */}
+            {/* Lista de Subcategorías */}
             <div className="items-list">
-              {category.items?.length > 0 && (
+              {((category.subcategories || category.items)?.length > 0) && (
                 <div className="desktop-only-group" style={{
                   display: 'grid',
                   gridTemplateColumns: '2fr 3.4fr 1fr 40px',
@@ -280,7 +280,7 @@ export function BudgetTable({
                   borderBottom: '1px solid var(--border-subtle)',
                   marginBottom: '4px'
                 }}>
-                  <div>Partida</div>
+                  <div>Subcategoría</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 1fr', gap: '12px' }}>
                     <div>Presupuestado</div>
                     <div>Gastado Real</div>
@@ -291,9 +291,9 @@ export function BudgetTable({
                 </div>
               )}
 
-              {category.items?.length === 0 ? (
+              {((category.subcategories || category.items)?.length === 0) ? (
                 <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  No hay partidas en esta categoría aún. Agrega una abajo.
+                  No hay subcategorías en esta categoría aún. Agrega una abajo.
                 </div>
               ) : (
                 category.items.map((item) => {
@@ -314,7 +314,7 @@ export function BudgetTable({
                               <button 
                                 type="button"
                                 className="voucher-tag" 
-                                title="Ver gastos asignados a esta partida"
+                                title="Ver gastos asignados a esta subcategoría"
                                 onClick={() => setSelectedItemForVouchers({
                                   ...item,
                                   categoryName: category.name,
@@ -337,7 +337,7 @@ export function BudgetTable({
                           <div className="mobile-only-row">
                             <button
                               className="delete-btn"
-                              title="Eliminar partida"
+                              title="Eliminar subcategoría"
                               onClick={() => onDeleteItem({
                                 categoryId: category.id,
                                 itemId: item.id
@@ -390,7 +390,7 @@ export function BudgetTable({
                                 textDecoration: hasExpenses ? 'underline dotted var(--accent-color)' : 'none',
                                 color: hasExpenses ? 'var(--accent-color-light)' : 'inherit'
                               }}
-                              title={hasExpenses ? 'Haz clic para ver qué compras componen esta partida' : ''}
+                              title={hasExpenses ? 'Haz clic para ver qué compras componen esta subcategoría' : ''}
                             >
                               {formatMoney(itemSpent)}
                             </div>
@@ -422,7 +422,7 @@ export function BudgetTable({
                         <div className="desktop-only-group">
                           <button
                             className="delete-btn"
-                            title="Eliminar partida"
+                            title="Eliminar subcategoría"
                             onClick={() => onDeleteItem({
                               categoryId: category.id,
                               itemId: item.id
@@ -437,14 +437,14 @@ export function BudgetTable({
               )}
             </div>
 
-            {/* Footer: Formulario para añadir partida */}
+            {/* Footer: Formulario para añadir subcategoría */}
             <div className="category-footer">
               {addingItemInCat === category.id ? (
                 <div className="add-item-form">
                   <input
                     type="text"
                     className="input-text"
-                    placeholder="Nombre de la partida (ej: Tiquetes, Alquiler, Gasolina)"
+                    placeholder="Nombre de la subcategoría (ej: Tiquetes, Alquiler, Gasolina)"
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
                     autoFocus
@@ -481,7 +481,7 @@ export function BudgetTable({
                   onClick={() => setAddingItemInCat(category.id)}
                 >
                   <Plus size={14} />
-                  <span>Añadir Partida</span>
+                  <span>Añadir Subcategoría</span>
                 </button>
               )}
             </div>
@@ -563,7 +563,7 @@ export function BudgetTable({
           </div>
         </div>
       )}
-      {/* Modal para Detalles de Gastos de la Partida */}
+      {/* Modal para Detalles de Gastos de la Subcategoría */}
       {selectedItemForVouchers && (
         <div className="modal-overlay" onClick={() => setSelectedItemForVouchers(null)}>
           <div 
@@ -598,7 +598,7 @@ export function BudgetTable({
               <button className="delete-btn" onClick={() => setSelectedItemForVouchers(null)} title="Cerrar">✕</button>
             </div>
 
-            {/* Strip Resumen de la Partida */}
+            {/* Strip Resumen de la Subcategoría */}
             <div style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(3, 1fr)',
@@ -634,10 +634,10 @@ export function BudgetTable({
                 <div style={{ padding: '36px 16px', textAlign: 'center', color: 'var(--text-muted)' }}>
                   <Receipt size={36} style={{ margin: '0 auto 10px auto', opacity: 0.35 }} />
                   <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: '4px' }}>
-                    No hay comprobantes asignados a esta partida
+                    No hay comprobantes asignados a esta subcategoría
                   </div>
                   <div style={{ fontSize: '0.78rem' }}>
-                    Puedes registrar compras usando el botón "+ Nuevo Gasto" asignándolo a esta partida.
+                    Puedes registrar compras usando el botón "+ Nuevo Gasto" asignándolo a esta subcategoría.
                   </div>
                 </div>
               ) : (

@@ -406,13 +406,31 @@ export const storage = {
     return budget;
   },
 
-  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', categories, userId }) {
+  createBudget({ name, month, currency = 'CRC', icon = 'Folder', incomeEstimate = 0, template = 'empty', categories, userId, isMain = false, nature = 'esencial' }) {
     const budgets = this.getAllBudgets();
     let initialCats = [];
     if (Array.isArray(categories) && categories.length > 0) {
       initialCats = JSON.parse(JSON.stringify(categories));
     } else if (template && TEMPLATES[template]) {
       initialCats = JSON.parse(JSON.stringify(TEMPLATES[template]));
+    }
+
+    // Asegurar compatibilidad bidireccional entre items y subcategories
+    initialCats.forEach(cat => {
+      if (!cat.items && cat.subcategories) cat.items = cat.subcategories;
+      if (!cat.subcategories && cat.items) cat.subcategories = cat.items;
+    });
+
+    const targetUserId = userId || 'usr_kevin';
+    const userBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === targetUserId);
+    const shouldBeMain = Boolean(isMain || userBudgets.length === 0);
+
+    if (shouldBeMain) {
+      budgets.forEach(b => {
+        if ((b.userId || 'usr_kevin') === targetUserId) {
+          b.isMain = false;
+        }
+      });
     }
 
     const newBudget = {
@@ -424,8 +442,10 @@ export const storage = {
       incomeEstimate: Number(incomeEstimate) || 0,
       createdAt: new Date().toISOString(),
       categories: initialCats,
-      userId: userId || 'usr_kevin',
-      sharedWith: []
+      userId: targetUserId,
+      sharedWith: [],
+      isMain: shouldBeMain,
+      nature: ['esencial', 'no_esencial', 'ahorro'].includes(nature) ? nature : 'esencial'
     };
 
     budgets.push(newBudget);
@@ -516,6 +536,23 @@ export const storage = {
       if (updates.icon) budget.icon = updates.icon;
       if (updates.month) budget.month = updates.month;
       if (updates.incomeEstimate !== undefined) budget.incomeEstimate = Number(updates.incomeEstimate) || 0;
+      if (updates.nature && ['esencial', 'no_esencial', 'ahorro'].includes(updates.nature)) {
+        budget.nature = updates.nature;
+      }
+      if (updates.isMain !== undefined) {
+        const isMain = Boolean(updates.isMain);
+        if (isMain) {
+          const ownerId = budget.userId || 'usr_kevin';
+          budgets.forEach(b => {
+            if ((b.userId || 'usr_kevin') === ownerId) {
+              b.isMain = false;
+            }
+          });
+          budget.isMain = true;
+        } else {
+          budget.isMain = false;
+        }
+      }
       this.saveBudgets(budgets);
       return budget;
     }
@@ -595,12 +632,14 @@ export const storage = {
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
       if (cat) {
+        if (!Array.isArray(cat.items)) cat.items = [];
         const newItem = {
           id: 'it_' + Date.now(),
           name: name.trim(),
           budgeted: Number(budgeted) || 0
         };
         cat.items.push(newItem);
+        cat.subcategories = cat.items;
         this.saveBudgets(budgets);
         return newItem;
       }
@@ -613,9 +652,10 @@ export const storage = {
     const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
-      const item = cat?.items.find(i => i.id === itemId);
+      const item = cat?.items?.find(i => i.id === itemId);
       if (item) {
         item.budgeted = Number(budgetedAmount) || 0;
+        cat.subcategories = cat.items;
         this.saveBudgets(budgets);
         return item;
       }
@@ -628,13 +668,25 @@ export const storage = {
     const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
-      if (cat) {
+      if (cat && Array.isArray(cat.items)) {
         cat.items = cat.items.filter(i => i.id !== itemId);
+        cat.subcategories = cat.items;
         this.saveBudgets(budgets);
         return true;
       }
     }
     return false;
+  },
+
+  // Aliases con la nueva terminología de Subcategorías
+  addSubcategory(budgetId, categoryId, name, budgeted = 0, userId) {
+    return this.addBudgetItem(budgetId, categoryId, name, budgeted, userId);
+  },
+  updateSubcategory(budgetId, categoryId, itemId, budgetedAmount, userId) {
+    return this.updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId);
+  },
+  deleteSubcategory(budgetId, categoryId, itemId, userId) {
+    return this.deleteBudgetItem(budgetId, categoryId, itemId, userId);
   },
 
   updateIncome(budgetId, amount, userId) {

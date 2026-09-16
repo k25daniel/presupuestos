@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { DollarSign, TrendingDown, PiggyBank, Target, Edit2, Check, AlertTriangle } from 'lucide-react';
+import { DailyAllowanceCard } from './DailyAllowanceCard';
+import { CompletionRadialChart } from './CompletionRadialChart';
 
 export function BudgetSummaryCards({
   budget,
+  allBudgets = [],
   onUpdateIncome,
   onOpenExpenseHistory
 }) {
@@ -33,7 +36,20 @@ export function BudgetSummaryCards({
   };
 
   return (
-    <div className="kpi-grid">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
+      {/* Visual Data Dashboard: Radial Completion Chart + Dynamic Daily Allowance */}
+      <div 
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '16px'
+        }}
+      >
+        <CompletionRadialChart budget={budget} allBudgets={allBudgets} />
+        <DailyAllowanceCard budget={budget} />
+      </div>
+
+      <div className="kpi-grid">
       {/* Fondo / Meta Proyectada */}
       <div className="glass-panel kpi-card" style={{ '--kpi-color': 'var(--accent-color)', '--kpi-bg': 'var(--accent-bg)' }}>
         <div className="kpi-header">
@@ -92,7 +108,7 @@ export function BudgetSummaryCards({
           {formatMoney(budgeted)}
         </div>
         <div className="kpi-footer">
-          Límite máximo definido en las partidas
+          Límite máximo definido en las subcategorías
         </div>
       </div>
 
@@ -163,5 +179,6 @@ export function BudgetSummaryCards({
         </div>
       </div>
     </div>
+  </div>
   );
 }

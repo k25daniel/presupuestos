@@ -131,7 +131,7 @@ export function CloneBudgetModal({
           }}>
             ℹ️ <strong style={{ color: 'var(--text-primary)' }}>¿Qué se conserva?</strong>
             <br />
-            Se transferirán todas las categorías, subpartidas, montos proyectados y colaboradores compartidos. Los gastos del nuevo mes iniciarán en ₡0.
+            Se transferirán todas las categorías, subcategorías, montos proyectados y colaboradores compartidos. Los gastos del nuevo mes iniciarán en ₡0.
           </div>
 
           <div className="modal-footer" style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

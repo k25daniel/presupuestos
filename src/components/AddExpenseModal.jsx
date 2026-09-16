@@ -18,7 +18,7 @@ export function AddExpenseModal({
   const currentBudget = budgets.find(b => b.id === selectedBudgetId) || budgets[0];
   const currentCats = currentBudget?.categories || [];
   const selectedCat = currentCats.find(c => c.id === categoryId) || currentCats[0];
-  const currentItems = selectedCat?.items || [];
+  const currentItems = selectedCat?.subcategories || selectedCat?.items || [];
   const currency = currentBudget?.currency || 'CRC';
 
   const handleSubmit = (e) => {
@@ -32,7 +32,8 @@ export function AddExpenseModal({
       date,
       targetBudgetId: selectedBudgetId,
       categoryId: categoryId || currentCats[0]?.id,
-      itemId: itemId || null
+      itemId: itemId || null,
+      subcategoryId: itemId || null
     });
 
     onClose();
@@ -60,7 +61,7 @@ export function AddExpenseModal({
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            {/* Presupuesto Destino */}
+            {/* 1. Presupuesto Destino */}
             <div>
               <label className="form-label">¿A cuál Presupuesto pertenece?</label>
               <select
@@ -76,41 +77,25 @@ export function AddExpenseModal({
               >
                 {budgets.map(b => (
                   <option key={b.id} value={b.id}>
-                    {b.name} ({b.currency})
+                    {b.name} ({b.currency}) {b.isMain ? '⭐ Principal' : ''}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Monto */}
+            {/* 2. Fecha del Gasto */}
             <div>
-              <label className="form-label">Monto ({currency === 'USD' ? '$ USD' : '₡ CRC'})</label>
+              <label className="form-label">Fecha del Gasto</label>
               <input
-                type="number"
-                step="any"
+                type="date"
                 className="input-text"
-                placeholder={currency === 'USD' ? 'ej: 45.50' : 'ej: 18000'}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-
-            {/* Comercio / Descripción */}
-            <div>
-              <label className="form-label">Comercio o Detalle de Compra</label>
-              <input
-                type="text"
-                className="input-text"
-                placeholder="ej: Restaurante, Gasolinera, Farmacia, Souvenirs"
-                value={merchant}
-                onChange={(e) => setMerchant(e.target.value)}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
                 required
               />
             </div>
 
-            {/* Categoría y Partida */}
+            {/* 3. Categoría y Subcategoría */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div>
                 <label className="form-label">Categoría</label>
@@ -129,7 +114,7 @@ export function AddExpenseModal({
               </div>
 
               <div>
-                <label className="form-label">Partida (Opcional)</label>
+                <label className="form-label">Subcategoría (Opcional)</label>
                 <select
                   className="select-input"
                   value={itemId}
@@ -143,14 +128,30 @@ export function AddExpenseModal({
               </div>
             </div>
 
-            {/* Fecha */}
+            {/* 4. Monto */}
             <div>
-              <label className="form-label">Fecha del Gasto</label>
+              <label className="form-label">Monto ({currency === 'USD' ? '$ USD' : '₡ CRC'})</label>
               <input
-                type="date"
+                type="number"
+                step="any"
                 className="input-text"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                placeholder={currency === 'USD' ? 'ej: 45.50' : 'ej: 18000'}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                autoFocus
+              />
+            </div>
+
+            {/* 5. Comercio / Descripción */}
+            <div>
+              <label className="form-label">Comercio o Detalle de Compra</label>
+              <input
+                type="text"
+                className="input-text"
+                placeholder="ej: Restaurante, Gasolinera, Farmacia, Souvenirs"
+                value={merchant}
+                onChange={(e) => setMerchant(e.target.value)}
                 required
               />
             </div>

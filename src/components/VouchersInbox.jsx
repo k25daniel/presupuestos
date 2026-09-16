@@ -253,7 +253,7 @@ export function VouchersInbox({
                 }}>
                   <Sparkles size={18} style={{ color: '#818cf8', flexShrink: 0 }} />
                   <span>
-                    Comprobantes capturados automáticamente. Verifica el comercio, monto y la partida propuesta, y haz clic en <strong>"Cargar Gasto"</strong> para asignarlo a tu presupuesto.
+                    Comprobantes capturados automáticamente. Verifica el comercio, monto y la subcategoría propuesta, y haz clic en <strong>"Cargar Gasto"</strong> para asignarlo a tu presupuesto.
                   </span>
                 </div>
 
@@ -349,9 +349,9 @@ export function VouchersInbox({
                         </select>
                       </div>
 
-                      {/* Partida Específica */}
+                      {/* Subcategoría Específica */}
                       <div>
-                        <label className="form-label">Partida (Opcional)</label>
+                        <label className="form-label">Subcategoría (Opcional)</label>
                         <select
                           className="select-input"
                           value={form.itemId}

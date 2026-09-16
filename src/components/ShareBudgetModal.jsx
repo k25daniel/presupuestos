@@ -67,7 +67,7 @@ export function ShareBudgetModal({
 
   const handleLeaveBudget = async () => {
     if (!currentUser?.email) return;
-    if (!window.confirm(`¿Estás seguro de que deseas salir de "${budget.name}"? Ya no podrás ver sus partidas ni gastos.`)) return;
+    if (!window.confirm(`¿Estás seguro de que deseas salir de "${budget.name}"? Ya no podrás ver sus subcategorías ni gastos.`)) return;
     try {
       setError('');
       await onUnshare(budget.id, currentUser.email);

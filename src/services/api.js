@@ -209,13 +209,14 @@ export const api = {
     return res.json();
   },
 
-  async saveItem({ budgetId, categoryId, itemId, name, budgeted }) {
+  async saveItem({ budgetId, categoryId, itemId, subcategoryId, name, budgeted }) {
+    const targetItemId = subcategoryId || itemId;
     const res = await apiFetch(`/budgets/${budgetId}/item`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoryId, itemId, name, budgeted })
+      body: JSON.stringify({ categoryId, itemId: targetItemId, subcategoryId: targetItemId, name, budgeted })
     });
-    if (!res.ok) throw new Error('Error al guardar partida');
+    if (!res.ok) throw new Error('Error al guardar subcategoría');
     return res.json();
   },
 
@@ -223,8 +224,16 @@ export const api = {
     const res = await apiFetch(`/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error('Error al eliminar partida');
+    if (!res.ok) throw new Error('Error al eliminar subcategoría');
     return res.json();
+  },
+
+  async saveSubcategory(params) {
+    return this.saveItem(params);
+  },
+
+  async deleteSubcategory(budgetId, categoryId, subcategoryId) {
+    return this.deleteItem(budgetId, categoryId, subcategoryId);
   },
 
   async updateIncome(budgetId, amount) {

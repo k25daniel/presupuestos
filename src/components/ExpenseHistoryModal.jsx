@@ -119,7 +119,7 @@ export function ExpenseHistoryModal({
             <input
               type="text"
               className="form-input"
-              placeholder="Buscar comercio, partida o monto..."
+              placeholder="Buscar comercio, subcategoría o monto..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{ paddingLeft: '36px', width: '100%', fontSize: '0.85rem' }}

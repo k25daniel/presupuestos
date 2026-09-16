@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, Home, Plane, User, ShoppingCart, Folder, Users } from 'lucide-react';
+import { Plus, Trash2, Home, Plane, User, ShoppingCart, Folder, Users, Star } from 'lucide-react';
 
 const ICON_MAP = {
   Home,
@@ -73,6 +73,42 @@ export function BudgetTabs({
                 <span style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? '#f8fafc' : 'inherit' }}>
                   {b.name}
                 </span>
+
+                {b.isMain && (
+                  <span
+                    title="Presupuesto Principal"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      padding: '1px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      backgroundColor: 'rgba(245, 158, 11, 0.2)',
+                      color: '#fbbf24',
+                      border: '1px solid rgba(245, 158, 11, 0.35)'
+                    }}
+                  >
+                    <Star size={10} fill="#fbbf24" />
+                    <span>Principal</span>
+                  </span>
+                )}
+
+                <span
+                  style={{
+                    padding: '1px 5px',
+                    borderRadius: '6px',
+                    fontSize: '0.64rem',
+                    fontWeight: 600,
+                    textTransform: 'capitalize',
+                    backgroundColor: b.nature === 'ahorro' ? 'rgba(99, 102, 241, 0.15)' : b.nature === 'no_esencial' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                    color: b.nature === 'ahorro' ? '#818cf8' : b.nature === 'no_esencial' ? '#fbbf24' : '#34d399'
+                  }}
+                >
+                  {b.nature === 'no_esencial' ? 'No esencial' : b.nature || 'Esencial'}
+                </span>
+
                 {(b.isShared || (b.sharedWith && b.sharedWith.length > 0)) && (
                   <span
                     title={b.isOwner === false ? `Compartido por ${b.ownerName || 'Propietario'}` : `Compartido con ${b.sharedWith?.length} personas`}
