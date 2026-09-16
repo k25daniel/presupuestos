@@ -444,6 +444,7 @@ export function App() {
         activeBudgetId={activeBudgetId}
         onSelectBudget={handleSelectBudget}
         onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
+        onOpenCloneBudget={() => setShowCloneBudgetModal(true)}
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
         onOpenShareBudget={() => setShowShareBudgetModal(true)}
         onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}

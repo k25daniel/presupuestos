@@ -9,9 +9,12 @@ import {
   Folder, 
   DollarSign, 
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Pencil
 } from 'lucide-react';
 import { api } from '../services/api';
+import { AddExpenseModal } from './AddExpenseModal';
+import { CompactMoney } from './CompactMoney';
 
 export function ExpenseHistoryModal({
   budget,
@@ -25,6 +28,7 @@ export function ExpenseHistoryModal({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [deletingId, setDeletingId] = useState(null);
+  const [editingExpense, setEditingExpense] = useState(null);
 
   const sym = budget?.currency === 'USD' ? '$' : '₡';
 
@@ -157,7 +161,7 @@ export function ExpenseHistoryModal({
             Mostrando {filteredExpenses.length} de {expenses.length} gastos
           </span>
           <span style={{ fontWeight: 800, color: '#34d399', fontFamily: 'monospace' }}>
-            Subtotal: {sym} {totalFiltered.toLocaleString('es-CR')}
+            <CompactMoney val={totalFiltered} currency={budget?.currency} prefix="Subtotal: " />
           </span>
         </div>
 
@@ -252,12 +256,25 @@ export function ExpenseHistoryModal({
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontWeight: 800, fontSize: '1rem', color: '#f8fafc', fontFamily: 'monospace' }}>
-                        {sym} {Number(exp.amount).toLocaleString('es-CR')}
-                      </div>
+                      <CompactMoney
+                        val={exp.amount}
+                        currency={exp.currency || budget?.currency}
+                        className="font-mono"
+                        style={{ fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}
+                      />
                     </div>
+
+                    <button
+                      type="button"
+                      className="delete-btn"
+                      title="Editar este gasto"
+                      onClick={() => setEditingExpense(exp)}
+                      style={{ padding: '6px', color: 'var(--accent-cyan)' }}
+                    >
+                      <Pencil size={15} />
+                    </button>
 
                     <button
                       type="button"
@@ -283,6 +300,22 @@ export function ExpenseHistoryModal({
           </button>
         </div>
       </div>
+
+      {/* Modal para Editar Gasto */}
+      {editingExpense && (
+        <AddExpenseModal
+          budgets={[budget]}
+          activeBudgetId={budget.id}
+          isEditing={true}
+          expenseToEdit={editingExpense}
+          onClose={() => setEditingExpense(null)}
+          onExpenseUpdated={() => {
+            setEditingExpense(null);
+            loadExpenses();
+            if (onExpenseDeleted) onExpenseDeleted();
+          }}
+        />
+      )}
     </div>
   );
 }

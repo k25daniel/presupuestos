@@ -26,7 +26,8 @@ import {
   Sparkles,
   Users,
   Receipt,
-  Palette
+  Palette,
+  Copy
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -52,6 +53,7 @@ export function Navbar({
   activeBudgetId,
   onSelectBudget,
   onOpenCreateBudget,
+  onOpenCloneBudget,
   onOpenAddExpense,
   onOpenShareBudget,
   onOpenExpenseHistory,
@@ -262,7 +264,7 @@ export function Navbar({
                   })}
                 </div>
 
-                <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '8px', marginTop: '4px' }}>
+                <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '8px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -275,6 +277,21 @@ export function Navbar({
                     <Plus size={15} />
                     <span>Crear Nuevo Presupuesto</span>
                   </button>
+
+                  {onOpenCloneBudget && activeBudget && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ width: '100%', fontSize: '0.82rem', padding: '7px 12px', gap: '6px' }}
+                      onClick={() => {
+                        setShowBudgetDropdown(false);
+                        onOpenCloneBudget();
+                      }}
+                    >
+                      <Copy size={14} style={{ color: 'var(--accent-indigo)' }} />
+                      <span>Duplicar Presupuesto "{activeBudget.name}"</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -597,6 +614,25 @@ export function Navbar({
                 <Users size={20} style={{ color: 'var(--accent-indigo)' }} />
                 <span>Compartir este Presupuesto</span>
               </button>
+
+              {onOpenCloneBudget && (
+                <button
+                  type="button"
+                  className="mobile-menu-item"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    onOpenCloneBudget();
+                  }}
+                >
+                  <Copy size={20} style={{ color: 'var(--accent-color)' }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                    <span style={{ fontWeight: 700 }}>Duplicar Presupuesto</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                      Copiar categorías y límites a otro mes
+                    </span>
+                  </div>
+                </button>
+              )}
 
               <button
                 type="button"

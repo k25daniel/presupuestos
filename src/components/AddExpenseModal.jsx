@@ -7,10 +7,10 @@ import {
   DollarSign, 
   Calendar, 
   Folder, 
-  ShieldCheck, 
-  BookmarkCheck,
   Smartphone,
-  Info
+  Info,
+  Pencil,
+  Loader2
 } from 'lucide-react';
 import { api } from '../services/api';
 
@@ -27,34 +27,43 @@ export function AddExpenseModal({
   activeBudgetId,
   currentMonth,
   initialData = null,
+  isEditing = false,
+  expenseToEdit = null,
   onClose,
-  onAddManualExpense
+  onAddManualExpense,
+  onExpenseUpdated
 }) {
-  const [selectedBudgetId, setSelectedBudgetId] = useState(
-    initialData?.budgetId || activeBudgetId || budgets[0]?.id || ''
-  );
-  const [amount, setAmount] = useState(initialData?.amount || '');
-  const [merchant, setMerchant] = useState(initialData?.merchant || '');
-  const [card, setCard] = useState(initialData?.card || '');
-  const [categoryId, setCategoryId] = useState(initialData?.categoryId || '');
-  const [itemId, setItemId] = useState(initialData?.itemId || '');
-  const [date, setDate] = useState(initialData?.date || new Date().toISOString().substring(0, 10));
-  const [createRule, setCreateRule] = useState(false);
+  const targetData = expenseToEdit || initialData;
+  const isEditMode = isEditing || !!expenseToEdit;
 
-  // Sugerencia inteligente
+  const [selectedBudgetId, setSelectedBudgetId] = useState(
+    targetData?.budgetId || activeBudgetId || budgets[0]?.id || ''
+  );
+  const [amount, setAmount] = useState(targetData?.amount !== undefined ? String(targetData.amount) : '');
+  const [merchant, setMerchant] = useState(targetData?.merchant || '');
+  const [card, setCard] = useState(targetData?.bank || targetData?.card || '');
+  const [categoryId, setCategoryId] = useState(targetData?.categoryId || '');
+  const [itemId, setItemId] = useState(targetData?.itemId || '');
+  const [date, setDate] = useState(
+    targetData?.date ? new Date(targetData.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10)
+  );
+  const [createRule, setCreateRule] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Sugerencia inteligente (solo si no es modo edición)
   const [suggestion, setSuggestion] = useState(null);
   const [isLoadingSuggestion, setIsLoadingSuggestion] = useState(false);
   const [suggestionApplied, setSuggestionApplied] = useState(false);
 
   const currentBudget = budgets.find(b => b.id === selectedBudgetId) || budgets[0];
-  const [currency, setCurrency] = useState(initialData?.currency || currentBudget?.currency || 'CRC');
+  const [currency, setCurrency] = useState(targetData?.currency || currentBudget?.currency || 'CRC');
   const currentCats = currentBudget?.categories || [];
   const selectedCat = currentCats.find(c => c.id === categoryId) || currentCats[0];
   const currentItems = selectedCat?.subcategories || selectedCat?.items || [];
 
-  // Al cambiar el presupuesto activo, ajustar moneda por defecto
+  // Al cambiar el presupuesto activo, ajustar moneda si es nuevo gasto
   useEffect(() => {
-    if (currentBudget && !initialData?.currency) {
+    if (currentBudget && !targetData?.currency) {
       setCurrency(currentBudget.currency);
     }
   }, [currentBudget]);
@@ -63,7 +72,7 @@ export function AddExpenseModal({
   useEffect(() => {
     if (currentCats.length > 0) {
       const exists = currentCats.some(c => c.id === categoryId);
-      if (!exists && !suggestionApplied) {
+      if (!exists && !suggestionApplied && !isEditMode) {
         setCategoryId(currentCats[0]?.id || '');
         setItemId('');
       }
@@ -73,6 +82,7 @@ export function AddExpenseModal({
   // Debounce para consultar sugerencias inteligentes al escribir el comercio o seleccionar tarjeta
   const searchTimeoutRef = useRef(null);
   useEffect(() => {
+    if (isEditMode) return;
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
 
     const query = merchant.trim();
@@ -91,7 +101,6 @@ export function AddExpenseModal({
 
         if (res && res.hasSuggestion && res.suggestion) {
           setSuggestion(res.suggestion);
-          // Si el usuario aún no había seleccionado manualmente o viene de un atajo, auto-aplicar
           if (!suggestionApplied && res.suggestion.budgetId) {
             setSelectedBudgetId(res.suggestion.budgetId);
             setCategoryId(res.suggestion.categoryId);
@@ -112,7 +121,7 @@ export function AddExpenseModal({
     return () => {
       if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     };
-  }, [merchant, card]);
+  }, [merchant, card, isEditMode]);
 
   const applySuggestion = (sug) => {
     if (!sug) return;
@@ -122,11 +131,11 @@ export function AddExpenseModal({
     setSuggestionApplied(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!amount || !merchant.trim()) return;
 
-    onAddManualExpense({
+    const payload = {
       customAmount: amount,
       amount: Number(amount),
       customMerchant: merchant.trim(),
@@ -134,6 +143,7 @@ export function AddExpenseModal({
       customCurrency: currency,
       currency,
       card: card.trim() || 'Atajo / Manual',
+      bank: card.trim() || 'Atajo / Manual',
       date,
       targetBudgetId: selectedBudgetId,
       budgetId: selectedBudgetId,
@@ -141,9 +151,25 @@ export function AddExpenseModal({
       itemId: itemId || null,
       subcategoryId: itemId || null,
       createRule
-    });
+    };
 
-    onClose();
+    if (isEditMode && targetData?.id) {
+      try {
+        setIsSubmitting(true);
+        await api.updateExpense(targetData.id, payload);
+        if (onExpenseUpdated) onExpenseUpdated();
+        onClose();
+      } catch (err) {
+        alert('Error al actualizar gasto: ' + err.message);
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      if (onAddManualExpense) {
+        onAddManualExpense(payload);
+      }
+      onClose();
+    }
   };
 
   const currencySymbol = currency === 'USD' ? '$' : '₡';
@@ -166,18 +192,22 @@ export function AddExpenseModal({
               style={{ 
                 width: '38px', 
                 height: '38px',
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.2))',
-                color: 'var(--accent-color)'
+                background: isEditMode 
+                  ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(99, 102, 241, 0.2))' 
+                  : 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.2))',
+                color: isEditMode ? 'var(--accent-amber)' : 'var(--accent-color)'
               }}
             >
-              <Smartphone size={19} />
+              {isEditMode ? <Pencil size={19} /> : <Smartphone size={19} />}
             </div>
             <div>
               <h3 className="modal-title" style={{ fontSize: '1.15rem' }}>
-                Registrar Gasto
+                {isEditMode ? 'Editar Gasto' : 'Registrar Gasto'}
               </h3>
               <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                Atajos de Apple, compras con tarjeta o registro manual
+                {isEditMode 
+                  ? 'Modifica el monto, comercio, fecha o partida asignada' 
+                  : 'Atajos de Apple, compras con tarjeta o registro manual'}
               </p>
             </div>
           </div>
@@ -188,7 +218,7 @@ export function AddExpenseModal({
           <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '20px' }}>
             
             {/* 1. Monto y Moneda */}
-            <div>
+            <div className="form-group">
               <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Monto del Gasto</span>
                 <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-input)', padding: '2px', borderRadius: 'var(--radius-full)' }}>
@@ -227,7 +257,7 @@ export function AddExpenseModal({
                 </div>
               </label>
 
-              <div style={{ position: 'relative' }}>
+              <div style={{ position: 'relative', width: '100%' }}>
                 <span 
                   style={{ 
                     position: 'absolute', 
@@ -256,6 +286,7 @@ export function AddExpenseModal({
                     fontWeight: 800,
                     paddingLeft: '38px',
                     height: '52px',
+                    width: '100%',
                     borderRadius: 'var(--radius-md)'
                   }}
                 />
@@ -263,8 +294,8 @@ export function AddExpenseModal({
             </div>
 
             {/* 2. Comercio y Tarjeta */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+              <div className="form-group">
                 <label className="form-label">Comercio / Detalle</label>
                 <input
                   type="text"
@@ -276,11 +307,11 @@ export function AddExpenseModal({
                     setSuggestionApplied(false);
                   }}
                   required
-                  style={{ height: '44px' }}
+                  style={{ height: '46px', width: '100%' }}
                 />
               </div>
 
-              <div>
+              <div className="form-group">
                 <label className="form-label">Tarjeta / Cuenta Usada</label>
                 <input
                   type="text"
@@ -291,13 +322,13 @@ export function AddExpenseModal({
                     setCard(e.target.value);
                     setSuggestionApplied(false);
                   }}
-                  style={{ height: '44px' }}
+                  style={{ height: '46px', width: '100%' }}
                 />
               </div>
             </div>
 
             {/* Accesos rápidos de Tarjeta */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '-6px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '-4px' }}>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '4px' }}>
                 Atajo rápido:
               </span>
@@ -310,7 +341,7 @@ export function AddExpenseModal({
                     setSuggestionApplied(false);
                   }}
                   style={{
-                    padding: '3px 9px',
+                    padding: '4px 10px',
                     fontSize: '0.72rem',
                     borderRadius: 'var(--radius-full)',
                     background: card.toLowerCase().includes(qc.toLowerCase()) ? 'var(--accent-color-light)' : 'rgba(255, 255, 255, 0.05)',
@@ -326,8 +357,8 @@ export function AddExpenseModal({
               ))}
             </div>
 
-            {/* 3. Bloque de Sugerencia Inteligente */}
-            {suggestion ? (
+            {/* 3. Bloque de Sugerencia Inteligente (si aplica y no es edición) */}
+            {!isEditMode && suggestion && (
               <div 
                 style={{
                   background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(16, 185, 129, 0.12))',
@@ -378,20 +409,13 @@ export function AddExpenseModal({
                   </button>
                 </div>
               </div>
-            ) : (
-              merchant.trim().length >= 2 && !isLoadingSuggestion && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: 'var(--text-muted)', padding: '2px 4px' }}>
-                  <Info size={13} />
-                  <span>Sin sugerencias previas para este comercio y tarjeta. Selecciona el destino manualmente abajo:</span>
-                </div>
-              )
             )}
 
             {/* 4. Selectores Manuales en Cascada */}
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
               {/* Presupuesto */}
-              <div>
+              <div className="form-group">
                 <label className="form-label">1. Presupuesto Destino</label>
                 <select
                   className="select-input"
@@ -403,7 +427,7 @@ export function AddExpenseModal({
                     setCategoryId(cats[0]?.id || '');
                     setItemId('');
                   }}
-                  style={{ height: '44px', fontWeight: 600 }}
+                  style={{ height: '46px', width: '100%', fontWeight: 600 }}
                 >
                   {budgets.map(b => (
                     <option key={b.id} value={b.id}>
@@ -414,8 +438,8 @@ export function AddExpenseModal({
               </div>
 
               {/* Categoría y Subcategoría */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
-                <div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                <div className="form-group">
                   <label className="form-label">2. Categoría</label>
                   <select
                     className="select-input"
@@ -424,7 +448,7 @@ export function AddExpenseModal({
                       setCategoryId(e.target.value);
                       setItemId('');
                     }}
-                    style={{ height: '44px' }}
+                    style={{ height: '46px', width: '100%' }}
                   >
                     {currentCats.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -432,13 +456,13 @@ export function AddExpenseModal({
                   </select>
                 </div>
 
-                <div>
+                <div className="form-group">
                   <label className="form-label">3. Subcategoría</label>
                   <select
                     className="select-input"
                     value={itemId}
                     onChange={(e) => setItemId(e.target.value)}
-                    style={{ height: '44px' }}
+                    style={{ height: '46px', width: '100%' }}
                   >
                     <option value="">(Sin asignar a subcategoría)</option>
                     {currentItems.map(i => {
@@ -453,9 +477,9 @@ export function AddExpenseModal({
                 </div>
               </div>
 
-              {/* Fecha y Guardar Regla */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', alignItems: 'center' }}>
-                <div>
+              {/* Fecha y Recordar Regla */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', alignItems: 'center' }}>
+                <div className="form-group">
                   <label className="form-label">Fecha del Gasto</label>
                   <input
                     type="date"
@@ -463,7 +487,7 @@ export function AddExpenseModal({
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     required
-                    style={{ height: '44px' }}
+                    style={{ height: '46px', width: '100%' }}
                   />
                 </div>
 
@@ -476,7 +500,7 @@ export function AddExpenseModal({
                     style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent-color)' }}
                   />
                   <label htmlFor="createRuleCheck" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                    Recordar esta sugerencia para futuras compras en este comercio
+                    Recordar esta asignación para futuras compras en este comercio
                   </label>
                 </div>
               </div>
@@ -484,14 +508,21 @@ export function AddExpenseModal({
 
           </div>
 
-          {/* Footer Modal con Botón Pulgar Móvil */}
+          {/* Footer Modal */}
           <div className="modal-footer" style={{ padding: '14px 20px', gap: '10px' }}>
-            <button type="button" className="btn btn-secondary" onClick={onClose} style={{ height: '44px' }}>
+            <button 
+              type="button" 
+              className="btn btn-secondary" 
+              onClick={onClose} 
+              disabled={isSubmitting}
+              style={{ height: '46px' }}
+            >
               Cancelar
             </button>
             <button 
               type="submit" 
               className="btn btn-primary" 
+              disabled={isSubmitting}
               style={{ 
                 height: '46px', 
                 padding: '0 24px', 
@@ -500,8 +531,16 @@ export function AddExpenseModal({
                 maxWidth: '360px'
               }}
             >
-              <Check size={18} />
-              <span>Guardar en {currentBudget?.name || 'Presupuesto'}</span>
+              {isSubmitting ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <Check size={18} />
+              )}
+              <span>
+                {isEditMode 
+                  ? 'Guardar Cambios' 
+                  : `Guardar en ${currentBudget?.name || 'Presupuesto'}`}
+              </span>
             </button>
           </div>
         </form>

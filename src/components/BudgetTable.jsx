@@ -22,9 +22,12 @@ import {
   Calendar,
   User,
   Loader2,
-  Sparkles
+  Sparkles,
+  Pencil
 } from 'lucide-react';
 import { api } from '../services/api';
+import { AddExpenseModal } from './AddExpenseModal';
+import { CompactMoney, formatCompactNumber } from './CompactMoney';
 
 const ICON_MAP = {
   Home,
@@ -67,11 +70,12 @@ export function BudgetTable({
 
   const [selectedItemForVouchers, setSelectedItemForVouchers] = useState(null);
   const [deletingVoucherId, setDeletingVoucherId] = useState(null);
+  const [editingVoucher, setEditingVoucher] = useState(null);
 
   const currencySymbol = budget?.currency === 'USD' ? '$' : '₡';
 
   const formatMoney = (val) => {
-    return `${currencySymbol} ${(Math.round(val || 0)).toLocaleString('es-CR')}`;
+    return formatCompactNumber(val, budget?.currency);
   };
 
   const handleDeleteVoucherFromItem = async (voucherId, merchant, amount) => {
@@ -135,45 +139,6 @@ export function BudgetTable({
 
   return (
     <div className="categories-container">
-      {/* Banner para duplicar presupuesto si aplica */}
-      <div className="clone-banner">
-        <div className="clone-banner-info">
-          <div className="clone-banner-icon">
-            <Copy size={20} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-              ¿Deseas duplicar este presupuesto para otro mes o evento?
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Crea una copia de "{budget?.name}" con sus categorías y límites intactos.
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button 
-            type="button"
-            className="btn btn-secondary"
-            onClick={onOpenShareBudget}
-            style={{ gap: '6px', color: 'var(--accent-indigo)' }}
-            title="Compartir este presupuesto"
-          >
-            <Users size={15} />
-            <span>Compartir</span>
-          </button>
-          <button 
-            type="button"
-            className="btn btn-secondary"
-            onClick={onOpenCloneBudget}
-            title="Duplicar este presupuesto a otro mes"
-            style={{ gap: '6px' }}
-          >
-            <Copy size={15} />
-            <span>Duplicar Presupuesto</span>
-          </button>
-        </div>
-      </div>
-
       {/* Estado vacío cuando no hay categorías */}
       {categories.length === 0 && (
         <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', margin: '20px 0', border: '1px dashed rgba(255,255,255,0.15)' }}>
@@ -776,10 +741,23 @@ export function BudgetTable({
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                         <div style={{ fontWeight: 800, fontSize: '1rem', color: '#f8fafc', fontFamily: 'monospace' }}>
-                          {currencySymbol} {Number(v.amount).toLocaleString('es-CR')}
+                          <CompactMoney
+                            val={v.amount}
+                            currency={v.currency || budget?.currency}
+                          />
                         </div>
+
+                        <button
+                          type="button"
+                          className="delete-btn"
+                          title="Editar este gasto"
+                          onClick={() => setEditingVoucher(v)}
+                          style={{ padding: '6px', color: 'var(--accent-cyan)' }}
+                        >
+                          <Pencil size={15} />
+                        </button>
 
                         <button
                           type="button"
@@ -811,6 +789,22 @@ export function BudgetTable({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal para Editar Gasto desde Partida */}
+      {editingVoucher && (
+        <AddExpenseModal
+          budgets={[budget]}
+          activeBudgetId={budget.id}
+          isEditing={true}
+          expenseToEdit={editingVoucher}
+          onClose={() => setEditingVoucher(null)}
+          onExpenseUpdated={() => {
+            setEditingVoucher(null);
+            setSelectedItemForVouchers(null);
+            if (onItemUpdated) onItemUpdated();
+          }}
+        />
       )}
     </div>
   );

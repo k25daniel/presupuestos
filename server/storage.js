@@ -847,6 +847,94 @@ export const storage = {
     return true;
   },
 
+  updateVoucher(voucherId, updates, userId) {
+    const vouchers = this.getVouchers();
+    const target = vouchers.find(v => v.id === voucherId);
+    if (!target) {
+      throw new Error('Gasto no encontrado.');
+    }
+
+    const isAuthor = (target.userId || 'usr_kevin') === userId;
+    let isBudgetOwner = false;
+    if (target.budgetId) {
+      const budget = this.getRawBudgetById(target.budgetId);
+      if (budget && (budget.userId || 'usr_kevin') === userId) {
+        isBudgetOwner = true;
+      }
+    }
+
+    if (userId && !isAuthor && !isBudgetOwner) {
+      if (target.budgetId && !this.canAccessBudget(target.budgetId, userId, true)) {
+        throw new Error('No tienes autorización para editar este gasto.');
+      }
+    }
+
+    if (updates.budgetId && updates.budgetId !== target.budgetId) {
+      if (userId && !this.canAccessBudget(updates.budgetId, userId, false)) {
+        throw new Error('No tienes autorización para mover el gasto a ese presupuesto.');
+      }
+    }
+
+    if (updates.amount !== undefined && updates.amount !== null) {
+      target.amount = Number(updates.amount);
+    }
+    if (updates.currency) {
+      target.currency = updates.currency;
+    }
+    if (updates.merchant) {
+      target.merchant = updates.merchant.trim();
+    }
+    if (updates.card || updates.bank) {
+      target.bank = updates.card || updates.bank;
+    }
+    if (updates.date) {
+      target.date = new Date(updates.date).toISOString();
+      target.month = target.date.substring(0, 7);
+    }
+    if (updates.budgetId !== undefined) {
+      target.budgetId = updates.budgetId;
+    }
+    if (updates.categoryId !== undefined) {
+      target.categoryId = updates.categoryId;
+    }
+    if (updates.itemId !== undefined) {
+      target.itemId = updates.itemId || null;
+    }
+    if (target.budgetId && target.categoryId) {
+      target.status = 'classified';
+    }
+
+    if (updates.createRule && target.merchant && target.budgetId && target.categoryId) {
+      const b = this.getRawBudgetById(target.budgetId);
+      const cat = b?.categories?.find(c => c.id === target.categoryId);
+      this.addRule({
+        keyword: target.merchant.trim().toLowerCase(),
+        budgetId: target.budgetId,
+        budgetName: b?.name || 'Presupuesto',
+        categoryId: target.categoryId,
+        categoryName: cat?.name || 'Categoría',
+        itemId: target.itemId || null
+      });
+    }
+
+    this.saveVouchers(vouchers);
+    firestoreSync.saveVoucher(target);
+
+    const author = this.getUserById(target.userId || 'usr_kevin');
+    const budget = target.budgetId ? this.getRawBudgetById(target.budgetId) : null;
+    const cat = budget?.categories?.find(c => c.id === target.categoryId);
+    const item = cat?.items?.find(i => i.id === target.itemId);
+
+    return {
+      ...target,
+      authorName: author?.name || 'Usuario',
+      authorEmail: author?.email || '',
+      categoryName: cat?.name || 'Sin Categoría',
+      categoryIcon: cat?.icon || 'Folder',
+      itemName: item?.name || 'Gasto no asignado a partida específica'
+    };
+  },
+
   // ---------------- REGLAS ----------------
   getRules() {
     return readJSON(RULES_FILE, [

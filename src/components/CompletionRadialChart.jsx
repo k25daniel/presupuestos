@@ -1,5 +1,7 @@
 import React from 'react';
 import { PieChart, Shield, Sparkles, Sprout } from 'lucide-react';
+import { InfoTooltip } from './InfoTooltip';
+import { CompactMoney } from './CompactMoney';
 
 export function CompletionRadialChart({ budget, allBudgets = [] }) {
   if (!budget) return null;
@@ -92,12 +94,15 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
             <PieChart size={17} />
           </div>
           <div>
-            <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              Avance del Presupuesto
-            </h4>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Consumo acumulado frente al límite mensual
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Avance del Presupuesto
+              </h4>
+              <InfoTooltip
+                title="Avance del Presupuesto"
+                content="Muestra el consumo acumulado de todos tus gastos frente al límite presupuestado del mes."
+              />
+            </div>
           </div>
         </div>
 
@@ -198,14 +203,14 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
           <div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Gastado a la fecha</div>
             <div className="font-mono" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {formatMoney(totalSpent)}
+              <CompactMoney val={totalSpent} currency={budget.currency} />
             </div>
           </div>
 
           <div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Límite presupuestado</div>
             <div className="font-mono" style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              {formatMoney(totalBudgeted)}
+              <CompactMoney val={totalBudgeted} currency={budget.currency} />
             </div>
           </div>
 
@@ -221,7 +226,7 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
                 color: isOverbudget ? 'var(--accent-rose)' : 'var(--accent-emerald-light)' 
               }}
             >
-              {formatMoney(Math.abs(remaining))}
+              <CompactMoney val={Math.abs(remaining)} currency={budget.currency} prefix={isOverbudget ? '-' : ''} />
             </div>
           </div>
         </div>
@@ -262,10 +267,10 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
                 )}
               </div>
               <div style={{ fontSize: '0.78rem', fontWeight: 800, color: item.color, fontFamily: 'monospace' }}>
-                {formatMoney(item.spent)}
+                <CompactMoney val={item.spent} currency={budget.currency} />
               </div>
               <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                de {formatMoney(item.budgeted)}
+                de <CompactMoney val={item.budgeted} currency={budget.currency} />
               </div>
             </div>
           );

@@ -190,6 +190,19 @@ export const api = {
     return res.json();
   },
 
+  async updateExpense(voucherId, data) {
+    const res = await apiFetch(`/vouchers/${voucherId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al actualizar gasto');
+    }
+    return res.json();
+  },
+
   // Partidas y Categorías
   async addCategory(budgetId, name, icon) {
     const res = await apiFetch(`/budgets/${budgetId}/category`, {

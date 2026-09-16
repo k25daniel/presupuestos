@@ -757,6 +757,15 @@ app.get('/api/budgets/:id/expenses', requireAuth, (req, res) => {
   }
 });
 
+app.put('/api/vouchers/:id', requireAuth, (req, res) => {
+  try {
+    const updated = storage.updateVoucher(req.params.id, req.body, req.user.id);
+    res.json({ success: true, voucher: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.delete('/api/vouchers/:id', requireAuth, (req, res) => {
   try {
     storage.deleteVoucher(req.params.id, req.user.id);
@@ -917,15 +926,18 @@ app.get('/api/shortcuts/suggest', authenticateShortcutOrWebhook, (req, res) => {
   }
 });
 
-// 2. Obtener lista de presupuestos, categorías y subcategorías para Atajos de Apple
+// 2. Consultar opciones de Presupuestos y Categorías para el menú de Atajos de Apple
 app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
   try {
     const userId = req.user?.id || 'usr_kevin';
-    const rawBudgets = storage.getAllBudgets().filter(b => storage.canAccessBudget(b, userId, false));
-    const options = rawBudgets.map(b => ({
+    const activeBudgetId = storage.getActiveBudgetId(userId);
+    const budgets = storage.getBudgets(userId);
+
+    const options = budgets.map(b => ({
       id: b.id,
       name: b.name,
       currency: b.currency,
+      isDefault: b.id === activeBudgetId,
       categories: (b.categories || []).map(c => ({
         id: c.id,
         name: c.name,
@@ -944,57 +956,106 @@ app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
   }
 });
 
-// 3. Registrar gasto desde Atajos de Apple / Webhook
+// 3. Registrar gasto desde Atajos de Apple / Webhook (Soporte Bilingüe: Español e Inglés)
 const handleShortcutExpense = (req, res) => {
   try {
-    const { 
-      amount, 
-      merchant, 
-      currency, 
-      card, 
-      date, 
-      notes, 
-      budgetId, 
-      categoryId, 
-      itemId, 
-      subcategoryId,
-      autoClassify = true,
-      createRule = false
-    } = req.body;
+    const b = req.body || {};
 
-    if (!amount || !merchant) {
-      return res.status(400).json({ error: 'Monto y comercio son requeridos para registrar el gasto' });
+    // 1. Extracción de Monto bilingüe
+    const rawAmount = b.amount ?? b.Amount ?? b.monto ?? b.Monto ?? b.price ?? b.Price ?? b.total ?? b.Total ?? b.importe ?? b.Importe ?? b.cost ?? b.Cost;
+    
+    // 2. Extracción de Comercio bilingüe
+    const rawMerchant = b.merchant || b.Merchant || b.comercio || b.Comercio || b.vendor || b.Vendor || b.store || b.Store || b.payee || b.Payee || b.business || b.Business || b.name || b.Name;
+
+    if (rawAmount === undefined || rawAmount === null || rawAmount === '' || !rawMerchant) {
+      return res.status(400).json({ error: 'Monto y comercio son requeridos para registrar el gasto (Amount and merchant are required)' });
     }
 
-    const parsedAmt = typeof amount === 'string' ? parseFloat(amount.replace(/[^\d.]/g, '')) : Number(amount);
-    const curr = currency || (parsedAmt > 1000 ? 'CRC' : 'USD');
+    // Parseo inteligente de montos en formatos inglés o español
+    let parsedAmt = 0;
+    if (typeof rawAmount === 'number') {
+      parsedAmt = rawAmount;
+    } else if (typeof rawAmount === 'string') {
+      let clean = rawAmount.trim().replace(/[^\d.,]/g, '');
+      if (clean.includes(',') && clean.includes('.')) {
+        if (clean.indexOf(',') < clean.indexOf('.')) {
+          // Formato inglés: 1,500.50
+          clean = clean.replace(/,/g, '');
+        } else {
+          // Formato español: 1.500,50
+          clean = clean.replace(/\./g, '').replace(',', '.');
+        }
+      } else if (clean.includes(',')) {
+        const parts = clean.split(',');
+        if (parts[1] && parts[1].length === 3) {
+          clean = clean.replace(/,/g, '');
+        } else {
+          clean = clean.replace(',', '.');
+        }
+      } else if (clean.includes('.')) {
+        const parts = clean.split('.');
+        if (parts[1] && parts[1].length === 3 && parts[0].length >= 1) {
+          clean = clean.replace(/\./g, '');
+        }
+      }
+      parsedAmt = parseFloat(clean) || 0;
+    }
+
+    // 3. Extracción de Tarjeta / Medio de pago bilingüe
+    const card = b.card || b.Card || b.tarjeta || b.Tarjeta || b.account || b.Account || b.payment_method || b.metodo || 'Apple Pay';
+
+    // 4. Extracción de Moneda bilingüe
+    let rawCurrency = b.currency || b.Currency || b.moneda || b.Moneda;
+    if (!rawCurrency) {
+      if (typeof rawAmount === 'string' && (rawAmount.includes('$') || rawAmount.toUpperCase().includes('USD'))) {
+        rawCurrency = 'USD';
+      } else if (typeof rawAmount === 'string' && (rawAmount.includes('₡') || rawAmount.toUpperCase().includes('CRC'))) {
+        rawCurrency = 'CRC';
+      } else {
+        rawCurrency = parsedAmt > 1000 ? 'CRC' : 'USD';
+      }
+    }
+    const curr = (rawCurrency.toUpperCase().includes('USD') || rawCurrency === '$') ? 'USD' : 'CRC';
+
+    // 5. Fecha bilingüe
+    const date = b.date || b.Date || b.fecha || b.Fecha;
+
+    // 6. Notas / Detalles bilingüe
+    const notes = b.notes || b.Notes || b.notas || b.Notas || b.description || b.Description || b.detalle || b.Detalle || '';
+
+    // 7. Destinos manuales opcionales
+    const budgetId = b.budgetId || b.budget_id || b.presupuestoId;
+    const categoryId = b.categoryId || b.category_id || b.categoriaId;
+    const targetItemId = b.itemId || b.item_id || b.subcategoryId || b.subcategory_id || b.subcategoriaId || null;
+    const autoClassify = b.autoClassify !== undefined ? Boolean(b.autoClassify) : (b.auto_classify !== undefined ? Boolean(b.auto_classify) : true);
+    const createRule = Boolean(b.createRule || b.create_rule);
+    const merchant = String(rawMerchant).trim();
     const userId = req.user?.id || 'usr_kevin';
-    const targetItemId = itemId || subcategoryId || null;
 
     // Caso A: El usuario o el atajo seleccionó explícitamente presupuesto y categoría
     if (budgetId && categoryId) {
       const voucher = storage.addVoucher({
         amount: parsedAmt,
         currency: curr,
-        merchant: merchant.trim(),
-        bank: card ? `${card}` : 'Atajo de Apple',
+        merchant,
+        bank: card ? `${card}` : 'Apple Pay',
         source: 'apple_pay',
         date: date ? new Date(date).toISOString() : new Date().toISOString(),
         rawSubject: 'Atajo de Apple: Gasto Directo',
-        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
+        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. ${notes}`,
         status: 'classified',
         budgetId,
         categoryId,
         itemId: targetItemId
       }, userId);
 
-      if (createRule && merchant.trim()) {
-        const b = storage.getBudgetById(budgetId, userId);
-        const cat = b?.categories?.find(c => c.id === categoryId);
+      if (createRule && merchant) {
+        const bgt = storage.getBudgetById(budgetId, userId);
+        const cat = bgt?.categories?.find(c => c.id === categoryId);
         storage.addRule({
-          keyword: merchant.trim().toLowerCase(),
+          keyword: merchant.toLowerCase(),
           budgetId,
-          budgetName: b?.name || 'Presupuesto',
+          budgetName: bgt?.name || 'Presupuesto',
           categoryId,
           categoryName: cat?.name || 'Categoría',
           itemId: targetItemId
@@ -1017,8 +1078,8 @@ const handleShortcutExpense = (req, res) => {
       const voucher = storage.addVoucher({
         amount: parsedAmt,
         currency: curr,
-        merchant: merchant.trim(),
-        bank: card ? `${card}` : 'Atajo de Apple',
+        merchant,
+        bank: card ? `${card}` : 'Apple Pay',
         source: 'apple_pay',
         date: date ? new Date(date).toISOString() : new Date().toISOString(),
         rawSubject: 'Atajo de Apple: Auto-clasificado',

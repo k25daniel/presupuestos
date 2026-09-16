@@ -1,5 +1,7 @@
 import React from 'react';
 import { Zap, AlertCircle, CheckCircle2, TrendingUp } from 'lucide-react';
+import { InfoTooltip } from './InfoTooltip';
+import { CompactMoney } from './CompactMoney';
 
 export function DailyAllowanceCard({ budget }) {
   if (!budget) return null;
@@ -100,12 +102,25 @@ export function DailyAllowanceCard({ budget }) {
             <Zap size={17} />
           </div>
           <div>
-            <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              Presupuesto Diario Restante
-            </h4>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Prorrateo dinámico al día de hoy
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Presupuesto Diario Restante
+              </h4>
+              <InfoTooltip
+                title="Prorrateo Diario Dinámico"
+                content={
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div>Calcula en tiempo real cuánto puedes gastar por día para no excederte del mes.</div>
+                    <div style={{ background: 'rgba(255,255,255,0.06)', padding: '6px 8px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 700, color: '#38bdf8' }}>
+                      {formatMoney(Math.max(remaining, 0))} restante ÷ {daysRemaining} días
+                    </div>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>
+                      Días restantes: <strong>{daysRemaining} días</strong> (día {currentDay} de {daysInMonth})
+                    </div>
+                  </div>
+                }
+              />
+            </div>
           </div>
         </div>
 
@@ -129,7 +144,7 @@ export function DailyAllowanceCard({ budget }) {
       </div>
 
       {/* Main Metric Value */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '8px 0 14px 0', position: 'relative', zIndex: 1 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '8px 0 16px 0', position: 'relative', zIndex: 1 }}>
         <div 
           className="font-mono"
           style={{
@@ -140,36 +155,15 @@ export function DailyAllowanceCard({ budget }) {
             lineHeight: 1
           }}
         >
-          {isOverbudget ? '₡0' : formatMoney(dailyAllowance)}
+          {isOverbudget ? (
+            `${currencySymbol} 0`
+          ) : (
+            <CompactMoney val={dailyAllowance} currency={budget?.currency} />
+          )}
         </div>
         <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
           / por día
         </span>
-      </div>
-
-      {/* Formula & Breakdown strip */}
-      <div 
-        style={{
-          background: 'rgba(0, 0, 0, 0.25)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '10px 12px',
-          border: '1px solid rgba(255, 255, 255, 0.05)',
-          marginBottom: '12px',
-          fontSize: '0.78rem',
-          position: 'relative',
-          zIndex: 1
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-          <span style={{ color: 'var(--text-muted)' }}>Fórmula aplicada:</span>
-          <span style={{ color: 'var(--text-primary)', fontFamily: 'monospace', fontWeight: 700 }}>
-            {formatMoney(Math.max(remaining, 0))} ÷ {daysRemaining} días
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)' }}>
-          <span>Días restantes en el mes:</span>
-          <strong style={{ color: '#38bdf8' }}>{daysRemaining} días (día {currentDay} de {daysInMonth})</strong>
-        </div>
       </div>
 
       {/* Comparison: Month Progress vs Spending Progress */}

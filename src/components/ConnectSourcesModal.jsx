@@ -182,29 +182,32 @@ export function ConnectSourcesModal({
                   color: 'var(--text-secondary)'
                 }}>
                   <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    Pasos en tu iPhone:
+                    Pasos en tu iPhone (Español / English):
                   </div>
-                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <li>Abre la app nativa <strong>Atajos</strong> en tu iPhone.</li>
-                    <li>Ve a la pestaña inferior <strong>Automatización</strong> ➔ toca <strong>"+"</strong>.</li>
-                    <li>Elige <strong>Transacción (Apple Pay)</strong> y selecciona tu tarjeta o todas.</li>
-                    <li>Agrega la acción <strong>"Obtener contenido de URL"</strong> en método <strong>POST</strong>.</li>
-                    <li>Pega tu URL de Webhook y en el cuerpo JSON envía:</li>
+                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <li>Abre la app <strong>Atajos</strong> (o <strong>Shortcuts</strong> si tu iPhone está en inglés).</li>
+                    <li>Ve a la pestaña <strong>Automatización (Automation)</strong> ➔ toca <strong>"+"</strong>.</li>
+                    <li>Elige el disparador <strong>Transacción (Transaction / Apple Pay)</strong> y selecciona tu tarjeta.</li>
+                    <li>Agrega la acción <strong>"Obtener contenido de URL" (Get Contents of URL)</strong> con método <strong>POST</strong>.</li>
+                    <li>Pega tu URL de Webhook y en el cuerpo JSON (Request Body) envía:</li>
                   </ol>
                   <code style={{ 
                     display: 'block', 
                     background: 'rgba(15, 23, 42, 0.7)', 
-                    padding: '6px 10px', 
+                    padding: '8px 10px', 
                     borderRadius: '6px', 
                     margin: '8px 0 4px 0', 
                     fontFamily: 'JetBrains Mono, monospace', 
                     fontSize: '0.74rem', 
                     color: '#a5b4fc' 
                   }}>
-                    {`{"amount": Importe, "merchant": Comercio, "card": Tarjeta, "autoClassify": true}`}
+                    {`{"amount": Amount, "merchant": Merchant, "card": Card, "autoClassify": true}`}
                   </code>
+                  <div style={{ fontSize: '0.72rem', color: '#93c5fd', marginTop: '4px' }}>
+                    🌐 <em>Acepta campos tanto en inglés (Amount, Merchant, Card) como en español (Importe/Monto, Comercio, Tarjeta).</em>
+                  </div>
                   <div style={{ fontSize: '0.73rem', color: '#34d399', marginTop: '4px' }}>
-                    💡 <em>Tip: Activa "Ejecutar inmediatamente" para que no requiera confirmación.</em>
+                    💡 <em>Tip: Activa "Ejecutar inmediatamente" (Run Immediately) para que no requiera confirmación.</em>
                   </div>
                 </div>
               </div>
