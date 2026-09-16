@@ -288,6 +288,42 @@ function computeEnrichedBudget(budget, userId) {
   const allVouchers = storage.getVouchers().filter(v => v.budgetId === budget.id && v.status === 'classified');
   const settings = storage.getSettings();
 
+  // Cálculo de métricas temporales y prorrateo dinámico de gasto diario
+  const now = new Date();
+  const currentCalYear = now.getFullYear();
+  const currentCalMonth = now.getMonth() + 1; // 1-12
+  const currentCalDay = now.getDate();
+
+  let targetYear = currentCalYear;
+  let targetMonth = currentCalMonth;
+  let isCurrentMonth = true;
+
+  if (budget.month && budget.month !== 'none' && budget.month.includes('-')) {
+    const parts = budget.month.split('-');
+    targetYear = parseInt(parts[0], 10) || currentCalYear;
+    targetMonth = parseInt(parts[1], 10) || currentCalMonth;
+    isCurrentMonth = (targetYear === currentCalYear && targetMonth === currentCalMonth);
+  }
+
+  const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  let currentDay = currentCalDay;
+  let daysRemaining = 1;
+  let daysElapsed = currentCalDay;
+
+  if (isCurrentMonth) {
+    currentDay = Math.min(currentCalDay, daysInMonth);
+    daysElapsed = currentDay;
+    daysRemaining = Math.max((daysInMonth - currentDay) + 1, 1);
+  } else if (targetYear < currentCalYear || (targetYear === currentCalYear && targetMonth < currentCalMonth)) {
+    currentDay = daysInMonth;
+    daysElapsed = daysInMonth;
+    daysRemaining = 0;
+  } else {
+    currentDay = 0;
+    daysElapsed = 0;
+    daysRemaining = daysInMonth;
+  }
+
   const enrichedCategories = (budget.categories || []).map(cat => {
     let catBudgeted = 0;
     let catSpent = 0;
@@ -318,12 +354,19 @@ function computeEnrichedBudget(budget, userId) {
 
       catSpent += itemSpent;
 
+      const itemRemaining = bAmount - itemSpent;
+      const itemDailyAllowance = (daysRemaining > 0 && itemRemaining > 0)
+        ? Math.round((itemRemaining / daysRemaining) * 100) / 100
+        : 0;
+
       return {
         ...item,
         nature: item.nature || 'esencial',
         budgeted: bAmount,
         spent: itemSpent,
-        remaining: bAmount - itemSpent,
+        remaining: itemRemaining,
+        dailyAllowance: itemDailyAllowance,
+        daysRemaining,
         vouchersCount: itemVouchers.length,
         vouchers: itemVouchers.map(v => {
           const author = storage.getUserById(v.userId || 'usr_kevin');
@@ -364,11 +407,18 @@ function computeEnrichedBudget(budget, userId) {
 
     catSpent += unassignedSpent;
 
+    const catRemaining = catBudgeted - catSpent;
+    const catDailyAllowance = (daysRemaining > 0 && catRemaining > 0)
+      ? Math.round((catRemaining / daysRemaining) * 100) / 100
+      : 0;
+
     return {
       ...cat,
       totalBudgeted: catBudgeted,
       totalSpent: catSpent,
-      remaining: catBudgeted - catSpent,
+      remaining: catRemaining,
+      dailyAllowance: catDailyAllowance,
+      daysRemaining,
       items: enrichedItems,
       subcategories: enrichedItems,
       unassignedSpent,
@@ -409,42 +459,6 @@ function computeEnrichedBudget(budget, userId) {
   const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
   const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0) + otherSpent;
   const remaining = totalBudgeted - totalSpent;
-
-  // Cálculo de métricas temporales y prorrateo dinámico de gasto diario
-  const now = new Date();
-  const currentCalYear = now.getFullYear();
-  const currentCalMonth = now.getMonth() + 1; // 1-12
-  const currentCalDay = now.getDate();
-
-  let targetYear = currentCalYear;
-  let targetMonth = currentCalMonth;
-  let isCurrentMonth = true;
-
-  if (budget.month && budget.month !== 'none' && budget.month.includes('-')) {
-    const parts = budget.month.split('-');
-    targetYear = parseInt(parts[0], 10) || currentCalYear;
-    targetMonth = parseInt(parts[1], 10) || currentCalMonth;
-    isCurrentMonth = (targetYear === currentCalYear && targetMonth === currentCalMonth);
-  }
-
-  const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
-  let currentDay = currentCalDay;
-  let daysRemaining = 1;
-  let daysElapsed = currentCalDay;
-
-  if (isCurrentMonth) {
-    currentDay = Math.min(currentCalDay, daysInMonth);
-    daysElapsed = currentDay;
-    daysRemaining = Math.max((daysInMonth - currentDay) + 1, 1);
-  } else if (targetYear < currentCalYear || (targetYear === currentCalYear && targetMonth < currentCalMonth)) {
-    currentDay = daysInMonth;
-    daysElapsed = daysInMonth;
-    daysRemaining = 0;
-  } else {
-    currentDay = 0;
-    daysElapsed = 0;
-    daysRemaining = daysInMonth;
-  }
 
   let dailyAllowance = 0;
   if (daysRemaining > 0 && remaining > 0) {

@@ -127,6 +127,11 @@ export function BudgetTable({
   };
 
   const categories = budget?.categories || [];
+  const daysInMonth = budget?.daysInMonth || 30;
+  const currentDay = budget?.currentDay || new Date().getDate();
+  const daysRemaining = budget?.daysRemaining !== undefined 
+    ? budget.daysRemaining 
+    : Math.max(daysInMonth - currentDay + 1, 1);
 
   return (
     <div className="categories-container">
@@ -198,6 +203,9 @@ export function BudgetTable({
         const totalSpent = category.totalSpent || 0;
         const remaining = totalBudgeted - totalSpent;
         const percentSpent = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
+        const catDailyAllowance = (daysRemaining > 0 && remaining > 0)
+          ? Math.round(remaining / daysRemaining)
+          : 0;
 
         let barClass = 'emerald';
         if (percentSpent > 85 && percentSpent <= 100) barClass = 'amber';
@@ -241,6 +249,14 @@ export function BudgetTable({
                   >
                     {formatMoney(remaining)}
                   </span>
+                  {daysRemaining > 0 && remaining > 0 && (
+                    <span 
+                      className="stat-pill-subtle-daily font-mono"
+                      title={`Prorrateo diario disponible: ${formatMoney(catDailyAllowance)}/día (${daysRemaining} días restantes del mes)`}
+                    >
+                      ~{formatMoney(catDailyAllowance)}/d
+                    </span>
+                  )}
                 </div>
 
                 <button
@@ -304,6 +320,9 @@ export function BudgetTable({
                     const itemSpent = item.spent || 0;
                     const itemRemaining = itemBudgeted - itemSpent;
                     const itemPercent = itemBudgeted > 0 ? Math.round((itemSpent / itemBudgeted) * 100) : 0;
+                    const itemDailyAllowance = (daysRemaining > 0 && itemRemaining > 0)
+                      ? Math.round(itemRemaining / daysRemaining)
+                      : 0;
                     const vCount = item.vouchersCount || item.vouchers?.length || 0;
                     const hasExpenses = vCount > 0 || itemSpent > 0;
 
@@ -444,6 +463,14 @@ export function BudgetTable({
                             <div className={`item-remaining-cell ${itemRemaining < 0 ? 'negative' : 'positive'}`}>
                               {formatMoney(itemRemaining)}
                             </div>
+                            {daysRemaining > 0 && itemRemaining > 0 && (
+                              <span 
+                                className="item-daily-subtle font-mono"
+                                title={`Prorrateo diario disponible: ${formatMoney(itemDailyAllowance)} por día (${daysRemaining} días restantes del mes)`}
+                              >
+                                ~{formatMoney(itemDailyAllowance)}/d
+                              </span>
+                            )}
                           </div>
                         </div>
 
