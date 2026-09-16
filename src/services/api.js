@@ -209,12 +209,12 @@ export const api = {
     return res.json();
   },
 
-  async saveItem({ budgetId, categoryId, itemId, subcategoryId, name, budgeted }) {
+  async saveItem({ budgetId, categoryId, itemId, subcategoryId, name, budgeted, nature }) {
     const targetItemId = subcategoryId || itemId;
     const res = await apiFetch(`/budgets/${budgetId}/item`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoryId, itemId: targetItemId, subcategoryId: targetItemId, name, budgeted })
+      body: JSON.stringify({ categoryId, itemId: targetItemId, subcategoryId: targetItemId, name, budgeted, nature })
     });
     if (!res.ok) throw new Error('Error al guardar subcategoría');
     return res.json();
@@ -302,6 +302,35 @@ export const api = {
       method: 'POST'
     });
     if (!res.ok) throw new Error('Error al cargar datos de prueba');
+    return res.json();
+  },
+
+  // Atajos de Apple (Shortcuts) y Sugerencias Inteligentes
+  async getExpenseSuggestion({ merchant, card }) {
+    const params = new URLSearchParams();
+    if (merchant) params.append('merchant', merchant);
+    if (card) params.append('card', card);
+    const res = await apiFetch(`/shortcuts/suggest?${params.toString()}`);
+    if (!res.ok) return { success: false, hasSuggestion: false, suggestion: null };
+    return res.json();
+  },
+
+  async getShortcutsOptions() {
+    const res = await apiFetch('/shortcuts/options');
+    if (!res.ok) throw new Error('Error al consultar opciones de presupuestos');
+    return res.json();
+  },
+
+  async addShortcutExpense(payload) {
+    const res = await apiFetch('/shortcuts/expense', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Error al registrar gasto desde Atajo');
+    }
     return res.json();
   },
 

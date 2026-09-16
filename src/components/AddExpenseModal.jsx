@@ -1,25 +1,126 @@
-import React, { useState } from 'react';
-import { PlusCircle, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  PlusCircle, 
+  Check, 
+  Sparkles, 
+  CreditCard, 
+  DollarSign, 
+  Calendar, 
+  Folder, 
+  ShieldCheck, 
+  BookmarkCheck,
+  Smartphone,
+  Info
+} from 'lucide-react';
+import { api } from '../services/api';
+
+const QUICK_CARDS = [
+  'Apple Pay',
+  'Visa BAC',
+  'Mastercard',
+  'Efectivo',
+  'Transferencia'
+];
 
 export function AddExpenseModal({
   budgets = [],
   activeBudgetId,
   currentMonth,
+  initialData = null,
   onClose,
   onAddManualExpense
 }) {
-  const [selectedBudgetId, setSelectedBudgetId] = useState(activeBudgetId || budgets[0]?.id || '');
-  const [amount, setAmount] = useState('');
-  const [merchant, setMerchant] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [itemId, setItemId] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().substring(0, 10));
+  const [selectedBudgetId, setSelectedBudgetId] = useState(
+    initialData?.budgetId || activeBudgetId || budgets[0]?.id || ''
+  );
+  const [amount, setAmount] = useState(initialData?.amount || '');
+  const [merchant, setMerchant] = useState(initialData?.merchant || '');
+  const [card, setCard] = useState(initialData?.card || '');
+  const [categoryId, setCategoryId] = useState(initialData?.categoryId || '');
+  const [itemId, setItemId] = useState(initialData?.itemId || '');
+  const [date, setDate] = useState(initialData?.date || new Date().toISOString().substring(0, 10));
+  const [createRule, setCreateRule] = useState(false);
+
+  // Sugerencia inteligente
+  const [suggestion, setSuggestion] = useState(null);
+  const [isLoadingSuggestion, setIsLoadingSuggestion] = useState(false);
+  const [suggestionApplied, setSuggestionApplied] = useState(false);
 
   const currentBudget = budgets.find(b => b.id === selectedBudgetId) || budgets[0];
+  const [currency, setCurrency] = useState(initialData?.currency || currentBudget?.currency || 'CRC');
   const currentCats = currentBudget?.categories || [];
   const selectedCat = currentCats.find(c => c.id === categoryId) || currentCats[0];
   const currentItems = selectedCat?.subcategories || selectedCat?.items || [];
-  const currency = currentBudget?.currency || 'CRC';
+
+  // Al cambiar el presupuesto activo, ajustar moneda por defecto
+  useEffect(() => {
+    if (currentBudget && !initialData?.currency) {
+      setCurrency(currentBudget.currency);
+    }
+  }, [currentBudget]);
+
+  // Si cambia el presupuesto, asegurar que la categoría seleccionada pertenezca a él
+  useEffect(() => {
+    if (currentCats.length > 0) {
+      const exists = currentCats.some(c => c.id === categoryId);
+      if (!exists && !suggestionApplied) {
+        setCategoryId(currentCats[0]?.id || '');
+        setItemId('');
+      }
+    }
+  }, [selectedBudgetId, currentCats]);
+
+  // Debounce para consultar sugerencias inteligentes al escribir el comercio o seleccionar tarjeta
+  const searchTimeoutRef = useRef(null);
+  useEffect(() => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+
+    const query = merchant.trim();
+    if (!query && !card.trim()) {
+      setSuggestion(null);
+      return;
+    }
+
+    setIsLoadingSuggestion(true);
+    searchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const res = await api.getExpenseSuggestion({
+          merchant: query,
+          card: card.trim()
+        });
+
+        if (res && res.hasSuggestion && res.suggestion) {
+          setSuggestion(res.suggestion);
+          // Si el usuario aún no había seleccionado manualmente o viene de un atajo, auto-aplicar
+          if (!suggestionApplied && res.suggestion.budgetId) {
+            setSelectedBudgetId(res.suggestion.budgetId);
+            setCategoryId(res.suggestion.categoryId);
+            setItemId(res.suggestion.itemId || '');
+            setSuggestionApplied(true);
+          }
+        } else {
+          setSuggestion(null);
+        }
+      } catch (err) {
+        console.warn('Error obteniendo sugerencia:', err);
+        setSuggestion(null);
+      } finally {
+        setIsLoadingSuggestion(false);
+      }
+    }, 280);
+
+    return () => {
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
+  }, [merchant, card]);
+
+  const applySuggestion = (sug) => {
+    if (!sug) return;
+    if (sug.budgetId) setSelectedBudgetId(sug.budgetId);
+    if (sug.categoryId) setCategoryId(sug.categoryId);
+    if (sug.itemId) setItemId(sug.itemId);
+    setSuggestionApplied(true);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -27,142 +128,380 @@ export function AddExpenseModal({
 
     onAddManualExpense({
       customAmount: amount,
+      amount: Number(amount),
       customMerchant: merchant.trim(),
+      merchant: merchant.trim(),
       customCurrency: currency,
+      currency,
+      card: card.trim() || 'Atajo / Manual',
       date,
       targetBudgetId: selectedBudgetId,
+      budgetId: selectedBudgetId,
       categoryId: categoryId || currentCats[0]?.id,
       itemId: itemId || null,
-      subcategoryId: itemId || null
+      subcategoryId: itemId || null,
+      createRule
     });
 
     onClose();
   };
 
+  const currencySymbol = currency === 'USD' ? '$' : '₡';
+
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
+      <div 
+        className="modal-content" 
+        style={{ 
+          maxWidth: '560px',
+          borderRadius: 'var(--radius-lg)'
+        }} 
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Modal */}
+        <div className="modal-header" style={{ padding: '16px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div className="brand-icon" style={{ width: '36px', height: '36px' }}>
-              <PlusCircle size={18} />
+            <div 
+              className="brand-icon" 
+              style={{ 
+                width: '38px', 
+                height: '38px',
+                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.2))',
+                color: 'var(--accent-color)'
+              }}
+            >
+              <Smartphone size={19} />
             </div>
             <div>
-              <h3 className="modal-title" style={{ fontSize: '1.2rem' }}>
-                Registrar Gasto Manual
+              <h3 className="modal-title" style={{ fontSize: '1.15rem' }}>
+                Registrar Gasto
               </h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Ingresa compras en efectivo o pagos sin comprobante digital
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                Atajos de Apple, compras con tarjeta o registro manual
               </p>
             </div>
           </div>
-          <button className="delete-btn" onClick={onClose}>✕</button>
+          <button className="delete-btn" onClick={onClose} style={{ fontSize: '1.2rem', padding: '6px' }}>✕</button>
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {/* 1. Presupuesto Destino */}
+          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '20px' }}>
+            
+            {/* 1. Monto y Moneda */}
             <div>
-              <label className="form-label">¿A cuál Presupuesto pertenece?</label>
-              <select
-                className="select-input"
-                value={selectedBudgetId}
-                onChange={(e) => {
-                  setSelectedBudgetId(e.target.value);
-                  const bgt = budgets.find(b => b.id === e.target.value);
-                  const cats = bgt?.categories || [];
-                  setCategoryId(cats[0]?.id || '');
-                  setItemId('');
-                }}
-              >
-                {budgets.map(b => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.currency}) {b.isMain ? '⭐ Principal' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+              <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Monto del Gasto</span>
+                <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-input)', padding: '2px', borderRadius: 'var(--radius-full)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setCurrency('CRC')}
+                    style={{
+                      padding: '3px 10px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      borderRadius: 'var(--radius-full)',
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: currency === 'CRC' ? 'var(--accent-emerald)' : 'transparent',
+                      color: currency === 'CRC' ? '#fff' : 'var(--text-secondary)'
+                    }}
+                  >
+                    ₡ CRC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrency('USD')}
+                    style={{
+                      padding: '3px 10px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      borderRadius: 'var(--radius-full)',
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: currency === 'USD' ? 'var(--accent-emerald)' : 'transparent',
+                      color: currency === 'USD' ? '#fff' : 'var(--text-secondary)'
+                    }}
+                  >
+                    $ USD
+                  </button>
+                </div>
+              </label>
 
-            {/* 2. Fecha del Gasto */}
-            <div>
-              <label className="form-label">Fecha del Gasto</label>
-              <input
-                type="date"
-                className="input-text"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-              />
-            </div>
-
-            {/* 3. Categoría y Subcategoría */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              <div>
-                <label className="form-label">Categoría</label>
-                <select
-                  className="select-input"
-                  value={categoryId || currentCats[0]?.id}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value);
-                    setItemId('');
+              <div style={{ position: 'relative' }}>
+                <span 
+                  style={{ 
+                    position: 'absolute', 
+                    left: '14px', 
+                    top: '50%', 
+                    transform: 'translateY(-50%)', 
+                    fontSize: '1.25rem', 
+                    fontWeight: 800, 
+                    color: 'var(--accent-color)',
+                    fontFamily: 'monospace'
                   }}
                 >
-                  {currentCats.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+                  {currencySymbol}
+                </span>
+                <input
+                  type="number"
+                  step="any"
+                  className="input-text font-mono"
+                  placeholder={currency === 'USD' ? '0.00' : '0'}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                  autoFocus
+                  style={{
+                    fontSize: '1.35rem',
+                    fontWeight: 800,
+                    paddingLeft: '38px',
+                    height: '52px',
+                    borderRadius: 'var(--radius-md)'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* 2. Comercio y Tarjeta */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <div>
+                <label className="form-label">Comercio / Detalle</label>
+                <input
+                  type="text"
+                  className="input-text"
+                  placeholder="ej: Automercado, Uber, Gasolinera..."
+                  value={merchant}
+                  onChange={(e) => {
+                    setMerchant(e.target.value);
+                    setSuggestionApplied(false);
+                  }}
+                  required
+                  style={{ height: '44px' }}
+                />
               </div>
 
               <div>
-                <label className="form-label">Subcategoría (Opcional)</label>
-                <select
-                  className="select-input"
-                  value={itemId}
-                  onChange={(e) => setItemId(e.target.value)}
-                >
-                  <option value="">General</option>
-                  {currentItems.map(i => (
-                    <option key={i.id} value={i.id}>{i.name}</option>
-                  ))}
-                </select>
+                <label className="form-label">Tarjeta / Cuenta Usada</label>
+                <input
+                  type="text"
+                  className="input-text"
+                  placeholder="ej: Visa BAC, Mastercard..."
+                  value={card}
+                  onChange={(e) => {
+                    setCard(e.target.value);
+                    setSuggestionApplied(false);
+                  }}
+                  style={{ height: '44px' }}
+                />
               </div>
             </div>
 
-            {/* 4. Monto */}
-            <div>
-              <label className="form-label">Monto ({currency === 'USD' ? '$ USD' : '₡ CRC'})</label>
-              <input
-                type="number"
-                step="any"
-                className="input-text"
-                placeholder={currency === 'USD' ? 'ej: 45.50' : 'ej: 18000'}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                autoFocus
-              />
+            {/* Accesos rápidos de Tarjeta */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '-6px' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '4px' }}>
+                Atajo rápido:
+              </span>
+              {QUICK_CARDS.map(qc => (
+                <button
+                  key={qc}
+                  type="button"
+                  onClick={() => {
+                    setCard(qc);
+                    setSuggestionApplied(false);
+                  }}
+                  style={{
+                    padding: '3px 9px',
+                    fontSize: '0.72rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: card.toLowerCase().includes(qc.toLowerCase()) ? 'var(--accent-color-light)' : 'rgba(255, 255, 255, 0.05)',
+                    color: card.toLowerCase().includes(qc.toLowerCase()) ? '#090d16' : 'var(--text-secondary)',
+                    border: '1px solid var(--border-subtle)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {qc}
+                </button>
+              ))}
             </div>
 
-            {/* 5. Comercio / Descripción */}
-            <div>
-              <label className="form-label">Comercio o Detalle de Compra</label>
-              <input
-                type="text"
-                className="input-text"
-                placeholder="ej: Restaurante, Gasolinera, Farmacia, Souvenirs"
-                value={merchant}
-                onChange={(e) => setMerchant(e.target.value)}
-                required
-              />
+            {/* 3. Bloque de Sugerencia Inteligente */}
+            {suggestion ? (
+              <div 
+                style={{
+                  background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(16, 185, 129, 0.12))',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Sparkles size={15} style={{ color: 'var(--accent-amber)' }} />
+                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--accent-amber)' }}>
+                      Sugerencia Automática Detectada
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                    {suggestion.reason}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {suggestion.budgetName} <span style={{ color: 'var(--text-muted)' }}>›</span> {suggestion.categoryName} {suggestion.itemName ? <><span style={{ color: 'var(--text-muted)' }}>›</span> {suggestion.itemName}</> : ''}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => applySuggestion(suggestion)}
+                    style={{
+                      padding: '4px 12px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--accent-emerald)',
+                      color: '#ffffff',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <Check size={13} />
+                    <span>Usar sugerencia</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              merchant.trim().length >= 2 && !isLoadingSuggestion && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.73rem', color: 'var(--text-muted)', padding: '2px 4px' }}>
+                  <Info size={13} />
+                  <span>Sin sugerencias previas para este comercio y tarjeta. Selecciona el destino manualmente abajo:</span>
+                </div>
+              )
+            )}
+
+            {/* 4. Selectores Manuales en Cascada */}
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              
+              {/* Presupuesto */}
+              <div>
+                <label className="form-label">1. Presupuesto Destino</label>
+                <select
+                  className="select-input"
+                  value={selectedBudgetId}
+                  onChange={(e) => {
+                    setSelectedBudgetId(e.target.value);
+                    const bgt = budgets.find(b => b.id === e.target.value);
+                    const cats = bgt?.categories || [];
+                    setCategoryId(cats[0]?.id || '');
+                    setItemId('');
+                  }}
+                  style={{ height: '44px', fontWeight: 600 }}
+                >
+                  {budgets.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.currency}) {b.isMain ? '⭐ Principal' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Categoría y Subcategoría */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+                <div>
+                  <label className="form-label">2. Categoría</label>
+                  <select
+                    className="select-input"
+                    value={categoryId || currentCats[0]?.id}
+                    onChange={(e) => {
+                      setCategoryId(e.target.value);
+                      setItemId('');
+                    }}
+                    style={{ height: '44px' }}
+                  >
+                    {currentCats.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">3. Subcategoría</label>
+                  <select
+                    className="select-input"
+                    value={itemId}
+                    onChange={(e) => setItemId(e.target.value)}
+                    style={{ height: '44px' }}
+                  >
+                    <option value="">(Sin asignar a subcategoría)</option>
+                    {currentItems.map(i => {
+                      const natEmoji = i.nature === 'ahorro' ? '🌱 Ahorro' : (i.nature === 'no_esencial' ? '✨ No Esencial' : '🛡️ Esencial');
+                      return (
+                        <option key={i.id} value={i.id}>
+                          {i.name} — {natEmoji}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+
+              {/* Fecha y Guardar Regla */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', alignItems: 'center' }}>
+                <div>
+                  <label className="form-label">Fecha del Gasto</label>
+                  <input
+                    type="date"
+                    className="input-text"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    required
+                    style={{ height: '44px' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '16px' }}>
+                  <input
+                    type="checkbox"
+                    id="createRuleCheck"
+                    checked={createRule}
+                    onChange={(e) => setCreateRule(e.target.checked)}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: 'var(--accent-color)' }}
+                  />
+                  <label htmlFor="createRuleCheck" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                    Recordar esta sugerencia para futuras compras en este comercio
+                  </label>
+                </div>
+              </div>
             </div>
+
           </div>
 
-          <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+          {/* Footer Modal con Botón Pulgar Móvil */}
+          <div className="modal-footer" style={{ padding: '14px 20px', gap: '10px' }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose} style={{ height: '44px' }}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary">
-              <Check size={16} /> Guardar en {currentBudget?.name}
+            <button 
+              type="submit" 
+              className="btn btn-primary" 
+              style={{ 
+                height: '46px', 
+                padding: '0 24px', 
+                fontSize: '0.92rem',
+                flex: 1,
+                maxWidth: '360px'
+              }}
+            >
+              <Check size={18} />
+              <span>Guardar en {currentBudget?.name || 'Presupuesto'}</span>
             </button>
           </div>
         </form>

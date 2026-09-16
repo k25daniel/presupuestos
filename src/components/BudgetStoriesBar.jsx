@@ -212,16 +212,6 @@ export function BudgetStoriesBar({
               >
                 {b.name}
               </span>
-              <span 
-                style={{
-                  fontSize: '0.64rem',
-                  color: b.nature === 'ahorro' ? '#818cf8' : b.nature === 'no_esencial' ? '#fbbf24' : '#34d399',
-                  fontWeight: 600,
-                  textTransform: 'capitalize'
-                }}
-              >
-                {b.nature === 'no_esencial' ? 'No Esencial' : b.nature || 'Esencial'}
-              </span>
             </div>
           </div>
         );

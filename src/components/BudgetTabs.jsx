@@ -95,20 +95,6 @@ export function BudgetTabs({
                   </span>
                 )}
 
-                <span
-                  style={{
-                    padding: '1px 5px',
-                    borderRadius: '6px',
-                    fontSize: '0.64rem',
-                    fontWeight: 600,
-                    textTransform: 'capitalize',
-                    backgroundColor: b.nature === 'ahorro' ? 'rgba(99, 102, 241, 0.15)' : b.nature === 'no_esencial' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                    color: b.nature === 'ahorro' ? '#818cf8' : b.nature === 'no_esencial' ? '#fbbf24' : '#34d399'
-                  }}
-                >
-                  {b.nature === 'no_esencial' ? 'No esencial' : b.nature || 'Esencial'}
-                </span>
-
                 {(b.isShared || (b.sharedWith && b.sharedWith.length > 0)) && (
                   <span
                     title={b.isOwner === false ? `Compartido por ${b.ownerName || 'Propietario'}` : `Compartido con ${b.sharedWith?.length} personas`}

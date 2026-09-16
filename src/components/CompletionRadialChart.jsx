@@ -32,28 +32,31 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
     gaugeGradient = 'url(#roseGradient)';
   }
 
-  // Agrupación de presupuestos o categorías por naturaleza
+  // Desglose de subcategorías por naturaleza (Regla 50/30/20) dentro del presupuesto activo
   const natureBreakdown = {
     esencial: { budgeted: 0, spent: 0, label: 'Esencial (50%)', icon: Shield, color: '#10b981' },
     no_esencial: { budgeted: 0, spent: 0, label: 'No Esencial (30%)', icon: Sparkles, color: '#f59e0b' },
     ahorro: { budgeted: 0, spent: 0, label: 'Ahorro / Metas (20%)', icon: Sprout, color: '#6366f1' }
   };
 
-  if (allBudgets.length > 0) {
-    allBudgets.forEach(b => {
-      const natKey = b.nature || 'esencial';
-      if (natureBreakdown[natKey]) {
-        natureBreakdown[natKey].budgeted += (b.totalBudgeted || 0);
-        natureBreakdown[natKey].spent += (b.totalSpent || 0);
+  if (budget.categories && Array.isArray(budget.categories)) {
+    budget.categories.forEach(cat => {
+      const items = cat.items || cat.subcategories || [];
+      items.forEach(item => {
+        const natKey = item.nature || 'esencial';
+        if (natureBreakdown[natKey]) {
+          natureBreakdown[natKey].budgeted += (Number(item.budgeted) || 0);
+          natureBreakdown[natKey].spent += (Number(item.spent) || 0);
+        }
+      });
+    });
+  } else if (budget.natureBreakdown) {
+    Object.keys(natureBreakdown).forEach(k => {
+      if (budget.natureBreakdown[k]) {
+        natureBreakdown[k].budgeted = budget.natureBreakdown[k].budgeted || 0;
+        natureBreakdown[k].spent = budget.natureBreakdown[k].spent || 0;
       }
     });
-  } else {
-    // Si solo tenemos el presupuesto actual
-    const natKey = budget.nature || 'esencial';
-    if (natureBreakdown[natKey]) {
-      natureBreakdown[natKey].budgeted = totalBudgeted;
-      natureBreakdown[natKey].spent = totalSpent;
-    }
   }
 
   const grandTotalBudgeted = Object.values(natureBreakdown).reduce((acc, n) => acc + n.budgeted, 0) || totalBudgeted;
@@ -236,7 +239,7 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
       >
         {Object.entries(natureBreakdown).map(([key, item]) => {
           const ItemIcon = item.icon;
-          const sharePercent = grandTotalBudgeted > 0 ? Math.round((item.budgeted / grandTotalBudgeted) * 100) : 0;
+          const sharePercent = totalBudgeted > 0 ? Math.round((item.budgeted / totalBudgeted) * 100) : 0;
           return (
             <div 
               key={key} 
@@ -252,9 +255,17 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
                 <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {key === 'no_esencial' ? 'No Esencial' : key === 'ahorro' ? 'Ahorro' : 'Esencial'}
                 </span>
+                {totalBudgeted > 0 && (
+                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>
+                    {sharePercent}%
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: '0.78rem', fontWeight: 800, color: item.color, fontFamily: 'monospace' }}>
                 {formatMoney(item.spent)}
+              </div>
+              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                de {formatMoney(item.budgeted)}
               </div>
             </div>
           );

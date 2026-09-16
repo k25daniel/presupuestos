@@ -55,6 +55,7 @@ export function Navbar({
   onOpenAddExpense,
   onOpenShareBudget,
   onOpenExpenseHistory,
+  onOpenConnectSources,
   onOpenChangePin,
   onOpenProfileCustomization,
   currentUser,
@@ -407,6 +408,18 @@ export function Navbar({
           )}
         </button>
 
+        {/* Atajos de Apple */}
+        <button 
+          type="button"
+          className="btn btn-secondary"
+          onClick={onOpenConnectSources}
+          title="Configurar Atajos de Apple (iOS Shortcuts)"
+          style={{ gap: '7px' }}
+        >
+          <Smartphone size={16} style={{ color: 'var(--accent-cyan)' }} />
+          <span>Atajos Apple</span>
+        </button>
+
         {/* Perfil de Usuario en Escritorio */}
         {currentUser && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '6px', borderLeft: '1px solid var(--border-subtle)', paddingLeft: '12px' }}>
@@ -583,6 +596,23 @@ export function Navbar({
               >
                 <Users size={20} style={{ color: 'var(--accent-indigo)' }} />
                 <span>Compartir este Presupuesto</span>
+              </button>
+
+              <button
+                type="button"
+                className="mobile-menu-item"
+                onClick={() => {
+                  setShowMobileMenu(false);
+                  if (onOpenConnectSources) onOpenConnectSources();
+                }}
+              >
+                <Smartphone size={20} style={{ color: 'var(--accent-cyan)' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                  <span style={{ fontWeight: 700 }}>Atajos de Apple (iOS)</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Webhook y accesos directos para iPhone
+                  </span>
+                </div>
               </button>
 
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px', marginBottom: '2px' }}>

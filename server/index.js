@@ -320,6 +320,7 @@ function computeEnrichedBudget(budget, userId) {
 
       return {
         ...item,
+        nature: item.nature || 'esencial',
         budgeted: bAmount,
         spent: itemSpent,
         remaining: bAmount - itemSpent,
@@ -464,6 +465,25 @@ function computeEnrichedBudget(budget, userId) {
     paceStatus = 'healthy';
   }
 
+  // Desglose por naturaleza de las subcategorías dentro de este presupuesto
+  const natureBreakdown = {
+    esencial: { budgeted: 0, spent: 0, remaining: 0, count: 0 },
+    no_esencial: { budgeted: 0, spent: 0, remaining: 0, count: 0 },
+    ahorro: { budgeted: 0, spent: 0, remaining: 0, count: 0 }
+  };
+
+  enrichedCategories.forEach(cat => {
+    (cat.items || []).forEach(item => {
+      const nat = item.nature || 'esencial';
+      if (natureBreakdown[nat]) {
+        natureBreakdown[nat].budgeted += (item.budgeted || 0);
+        natureBreakdown[nat].spent += (item.spent || 0);
+        natureBreakdown[nat].remaining += (item.remaining || 0);
+        natureBreakdown[nat].count += 1;
+      }
+    });
+  });
+
   const isOwner = (budget.userId || 'usr_kevin') === userId;
   const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
   const isShared = sharedWithList.length > 0 || !isOwner;
@@ -473,6 +493,7 @@ function computeEnrichedBudget(budget, userId) {
     ...budget,
     isMain: Boolean(budget.isMain),
     nature: budget.nature || 'esencial',
+    natureBreakdown,
     categories: enrichedCategories,
     totalBudgeted,
     totalSpent,
@@ -628,12 +649,12 @@ app.delete('/api/budgets/:id/category/:catId', requireAuth, (req, res) => {
 // Guardar o actualizar Subcategoría (compatible con item y subcategory)
 const handleSaveSubcategory = (req, res) => {
   try {
-    const { categoryId, itemId, subcategoryId, name, budgeted } = req.body;
+    const { categoryId, itemId, subcategoryId, name, budgeted, nature } = req.body;
     const targetItemId = subcategoryId || itemId;
     if (targetItemId) {
-      storage.updateBudgetItem(req.params.id, categoryId, targetItemId, budgeted, req.user.id);
+      storage.updateBudgetItem(req.params.id, categoryId, targetItemId, budgeted, req.user.id, nature);
     } else {
-      storage.addBudgetItem(req.params.id, categoryId, name, budgeted, req.user.id);
+      storage.addBudgetItem(req.params.id, categoryId, name, budgeted, req.user.id, nature);
     }
     res.json(computeEnrichedBudget(storage.getBudgetById(req.params.id, req.user.id), req.user.id));
   } catch (err) {
@@ -762,7 +783,8 @@ app.post('/api/vouchers/manual', requireAuth, (req, res) => {
       amount,
       currency,
       merchant,
-      bank: parsed?.bank || 'Registro Manual',
+      bank: req.body.card || parsed?.bank || 'Registro Manual',
+      card: req.body.card || parsed?.bank || null,
       source: 'manual',
       reference: parsed?.reference || 'MAN-' + Date.now().toString().slice(-6),
       rawSubject: subject || 'Registro Manual',
@@ -848,47 +870,193 @@ app.post('/api/vouchers/demo-seed', requireAuth, (req, res) => {
   }
 });
 
-// ---------------- WEBHOOK APPLE PAY / ATAJOS DE IOS ----------------
-// Token único de webhook generado por el sistema
-app.post('/api/webhook/apple-pay', (req, res) => {
+// ---------------- WEBHOOK APPLE PAY & ATAJOS DE APPLE (IOS SHORTCUTS) ----------------
+// Middleware de autenticación flexible: acepta token en query string o header de sesión Bearer
+const authenticateShortcutOrWebhook = (req, res, next) => {
+  const token = req.query.token || req.headers['x-webhook-token'];
+  const settings = storage.getSettings();
+  if (token && token === settings.applePayWebhookToken) {
+    if (!req.user) {
+      req.user = storage.getUserById('usr_kevin') || { id: 'usr_kevin', email: 'k25daniel@gmail.com' };
+    }
+    return next();
+  }
+  if (req.user) {
+    return next();
+  }
+  return res.status(401).json({ error: 'Token de acceso no válido o no provisto. Usa tu token personal de Atajos.' });
+};
+
+// 1. Obtener sugerencia inteligente en tiempo real basada en Comercio y Tarjeta
+app.get('/api/shortcuts/suggest', authenticateShortcutOrWebhook, (req, res) => {
   try {
-    const token = req.query.token;
-    const settings = storage.getSettings();
-
-    if (!token || token !== settings.applePayWebhookToken) {
-      return res.status(401).json({ error: 'Token de webhook inválido o no provisto' });
-    }
-
-    const { amount, merchant, currency, card, date, notes, userId } = req.body;
-
-    if (!amount || !merchant) {
-      return res.status(400).json({ error: 'Monto y comercio son requeridos' });
-    }
-
-    const parsedAmt = typeof amount === 'string' ? parseFloat(amount.replace(/[^\d.]/g, '')) : Number(amount);
-    const curr = currency || (parsedAmt > 1000 ? 'CRC' : 'USD');
-
-    const voucher = storage.addVoucher({
-      amount: parsedAmt,
-      currency: curr,
-      merchant: merchant.trim(),
-      bank: card ? `Apple Pay (${card})` : 'Apple Pay',
-      source: 'apple_pay',
-      date: date ? new Date(date).toISOString() : new Date().toISOString(),
-      rawSubject: 'Apple Pay Transacción Instantánea',
-      rawSnippet: `Pago registrado vía Apple Pay en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
-      status: 'pending'
-    }, userId || 'usr_kevin');
-
+    const { merchant, card } = req.query;
+    const userId = req.user?.id || 'usr_kevin';
+    const suggestion = storage.getExpenseSuggestion({ merchant, card, userId });
     res.json({
       success: true,
-      message: '✓ Pago de Apple Pay recibido y añadido a la bandeja',
-      voucher
+      hasSuggestion: Boolean(suggestion),
+      suggestion
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
+// 2. Obtener lista de presupuestos, categorías y subcategorías para Atajos de Apple
+app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
+  try {
+    const userId = req.user?.id || 'usr_kevin';
+    const rawBudgets = storage.getAllBudgets().filter(b => storage.canAccessBudget(b, userId, false));
+    const options = rawBudgets.map(b => ({
+      id: b.id,
+      name: b.name,
+      currency: b.currency,
+      categories: (b.categories || []).map(c => ({
+        id: c.id,
+        name: c.name,
+        icon: c.icon || 'Folder',
+        subcategories: (c.items || c.subcategories || []).map(i => ({
+          id: i.id,
+          name: i.name,
+          nature: i.nature || 'esencial',
+          budgeted: i.budgeted || 0
+        }))
+      }))
+    }));
+    res.json({ success: true, budgets: options });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 3. Registrar gasto desde Atajos de Apple / Webhook
+const handleShortcutExpense = (req, res) => {
+  try {
+    const { 
+      amount, 
+      merchant, 
+      currency, 
+      card, 
+      date, 
+      notes, 
+      budgetId, 
+      categoryId, 
+      itemId, 
+      subcategoryId,
+      autoClassify = true,
+      createRule = false
+    } = req.body;
+
+    if (!amount || !merchant) {
+      return res.status(400).json({ error: 'Monto y comercio son requeridos para registrar el gasto' });
+    }
+
+    const parsedAmt = typeof amount === 'string' ? parseFloat(amount.replace(/[^\d.]/g, '')) : Number(amount);
+    const curr = currency || (parsedAmt > 1000 ? 'CRC' : 'USD');
+    const userId = req.user?.id || 'usr_kevin';
+    const targetItemId = itemId || subcategoryId || null;
+
+    // Caso A: El usuario o el atajo seleccionó explícitamente presupuesto y categoría
+    if (budgetId && categoryId) {
+      const voucher = storage.addVoucher({
+        amount: parsedAmt,
+        currency: curr,
+        merchant: merchant.trim(),
+        bank: card ? `${card}` : 'Atajo de Apple',
+        source: 'apple_pay',
+        date: date ? new Date(date).toISOString() : new Date().toISOString(),
+        rawSubject: 'Atajo de Apple: Gasto Directo',
+        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
+        status: 'classified',
+        budgetId,
+        categoryId,
+        itemId: targetItemId
+      }, userId);
+
+      if (createRule && merchant.trim()) {
+        const b = storage.getBudgetById(budgetId, userId);
+        const cat = b?.categories?.find(c => c.id === categoryId);
+        storage.addRule({
+          keyword: merchant.trim().toLowerCase(),
+          budgetId,
+          budgetName: b?.name || 'Presupuesto',
+          categoryId,
+          categoryName: cat?.name || 'Categoría',
+          itemId: targetItemId
+        });
+      }
+
+      return res.json({
+        success: true,
+        classified: true,
+        message: '✓ Gasto registrado y asignado exitosamente',
+        expense: voucher
+      });
+    }
+
+    // Caso B: No se envió presupuesto ni categoría -> Consultar sugerencia inteligente
+    const suggestion = storage.getExpenseSuggestion({ merchant, card, userId });
+
+    // Si autoClassify está activado y encontramos sugerencia basada en comercio y/o tarjeta
+    if (autoClassify && suggestion) {
+      const voucher = storage.addVoucher({
+        amount: parsedAmt,
+        currency: curr,
+        merchant: merchant.trim(),
+        bank: card ? `${card}` : 'Atajo de Apple',
+        source: 'apple_pay',
+        date: date ? new Date(date).toISOString() : new Date().toISOString(),
+        rawSubject: 'Atajo de Apple: Auto-clasificado',
+        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. Sugerencia aplicada: ${suggestion.budgetName} > ${suggestion.categoryName}`,
+        status: 'classified',
+        budgetId: suggestion.budgetId,
+        categoryId: suggestion.categoryId,
+        itemId: suggestion.itemId
+      }, userId);
+
+      return res.json({
+        success: true,
+        classified: true,
+        suggestion,
+        message: `✓ Gasto asignado automáticamente a "${suggestion.budgetName} > ${suggestion.categoryName}"`,
+        expense: voucher
+      });
+    }
+
+    // Caso C: Sin sugerencia o sin auto-clasificación -> Guardar pendiente en bandeja
+    const voucher = storage.addVoucher({
+      amount: parsedAmt,
+      currency: curr,
+      merchant: merchant.trim(),
+      bank: card ? `${card}` : 'Atajo de Apple',
+      source: 'apple_pay',
+      date: date ? new Date(date).toISOString() : new Date().toISOString(),
+      rawSubject: 'Atajo de Apple: Pendiente de Asignar',
+      rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. ${notes || ''}`,
+      status: 'pending',
+      suggestedBudgetId: suggestion ? suggestion.budgetId : null,
+      suggestedCategoryId: suggestion ? suggestion.categoryId : null,
+      suggestedCategoryName: suggestion ? suggestion.categoryName : null,
+      suggestedItemId: suggestion ? suggestion.itemId : null
+    }, userId);
+
+    return res.json({
+      success: true,
+      classified: false,
+      suggestion: suggestion || null,
+      message: suggestion 
+        ? '✓ Gasto guardado con sugerencia previa pendiente de confirmar'
+        : '✓ Gasto guardado sin sugerencia previa (debe elegirse presupuesto y categoría)',
+      voucher
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+app.post('/api/shortcuts/expense', authenticateShortcutOrWebhook, handleShortcutExpense);
+app.post('/api/webhook/apple-pay', authenticateShortcutOrWebhook, handleShortcutExpense);
 
 // ---------------- CONFIGURACIÓN IMAP ESTÁNDAR (PROTEGIDO) ----------------
 

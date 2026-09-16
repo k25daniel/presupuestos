@@ -626,7 +626,7 @@ export const storage = {
     return false;
   },
 
-  addBudgetItem(budgetId, categoryId, name, budgeted = 0, userId) {
+  addBudgetItem(budgetId, categoryId, name, budgeted = 0, userId, nature = 'esencial') {
     const budgets = this.getAllBudgets();
     const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
@@ -636,7 +636,8 @@ export const storage = {
         const newItem = {
           id: 'it_' + Date.now(),
           name: name.trim(),
-          budgeted: Number(budgeted) || 0
+          budgeted: Number(budgeted) || 0,
+          nature: ['esencial', 'no_esencial', 'ahorro'].includes(nature) ? nature : 'esencial'
         };
         cat.items.push(newItem);
         cat.subcategories = cat.items;
@@ -647,14 +648,18 @@ export const storage = {
     return null;
   },
 
-  updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId) {
+  updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId, nature) {
     const budgets = this.getAllBudgets();
     const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
     if (budget) {
       const cat = budget.categories.find(c => c.id === categoryId);
       const item = cat?.items?.find(i => i.id === itemId);
       if (item) {
-        item.budgeted = Number(budgetedAmount) || 0;
+        if (budgetedAmount !== undefined) item.budgeted = Number(budgetedAmount) || 0;
+        if (nature && ['esencial', 'no_esencial', 'ahorro'].includes(nature)) {
+          item.nature = nature;
+        }
+        if (!item.nature) item.nature = 'esencial';
         cat.subcategories = cat.items;
         this.saveBudgets(budgets);
         return item;
@@ -679,11 +684,11 @@ export const storage = {
   },
 
   // Aliases con la nueva terminología de Subcategorías
-  addSubcategory(budgetId, categoryId, name, budgeted = 0, userId) {
-    return this.addBudgetItem(budgetId, categoryId, name, budgeted, userId);
+  addSubcategory(budgetId, categoryId, name, budgeted = 0, userId, nature = 'esencial') {
+    return this.addBudgetItem(budgetId, categoryId, name, budgeted, userId, nature);
   },
-  updateSubcategory(budgetId, categoryId, itemId, budgetedAmount, userId) {
-    return this.updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId);
+  updateSubcategory(budgetId, categoryId, itemId, budgetedAmount, userId, nature) {
+    return this.updateBudgetItem(budgetId, categoryId, itemId, budgetedAmount, userId, nature);
   },
   deleteSubcategory(budgetId, categoryId, itemId, userId) {
     return this.deleteBudgetItem(budgetId, categoryId, itemId, userId);
@@ -718,7 +723,11 @@ export const storage = {
     );
     if (existing) return existing;
 
-    const matchedRule = this.matchRule(voucher.merchant + ' ' + (voucher.rawSubject || '') + ' ' + (voucher.rawSnippet || ''));
+    const suggestion = voucher.suggestedBudgetId ? null : this.getExpenseSuggestion({
+      merchant: voucher.merchant,
+      card: voucher.bank || voucher.card,
+      userId
+    });
 
     const newVoucher = {
       id: voucher.id || 'vouch_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -726,16 +735,17 @@ export const storage = {
       amount: Number(voucher.amount) || 0,
       currency: voucher.currency || 'CRC',
       merchant: voucher.merchant || 'Comercio',
-      bank: voucher.bank || 'Apple Pay / Banco',
+      bank: voucher.bank || voucher.card || 'Apple Pay / Banco',
       source: voucher.source || 'manual', // 'apple_pay', 'email_imap', 'manual', 'demo'
       reference: voucher.reference || 'REF-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
       status: voucher.status || 'pending',
       rawSubject: voucher.rawSubject || '',
       rawSnippet: voucher.rawSnippet || '',
-      suggestedBudgetId: matchedRule ? matchedRule.budgetId : this.getActiveBudgetId(userId),
-      suggestedCategoryId: matchedRule ? matchedRule.categoryId : null,
-      suggestedCategoryName: matchedRule ? matchedRule.categoryName : null,
-      suggestedItemId: matchedRule ? matchedRule.itemId : null,
+      suggestedBudgetId: voucher.suggestedBudgetId || (suggestion ? suggestion.budgetId : null),
+      suggestedCategoryId: voucher.suggestedCategoryId || (suggestion ? suggestion.categoryId : null),
+      suggestedCategoryName: voucher.suggestedCategoryName || (suggestion ? suggestion.categoryName : null),
+      suggestedItemId: voucher.suggestedItemId || (suggestion ? suggestion.itemId : null),
+      suggestedReason: suggestion ? suggestion.reason : null,
       budgetId: voucher.budgetId || null,
       categoryId: voucher.categoryId || null,
       itemId: voucher.itemId || null,
@@ -889,6 +899,110 @@ export const storage = {
         return rule;
       }
     }
+    return null;
+  },
+
+  getExpenseSuggestion({ merchant, card, userId }) {
+    const normMerchant = (merchant || '').toLowerCase().trim();
+    const normCard = (card || '').toLowerCase().trim();
+
+    if (!normMerchant && !normCard) return null;
+
+    const budgets = this.getAllBudgets();
+    const resolveDetails = (budgetId, categoryId, itemId) => {
+      const budget = budgets.find(b => b.id === budgetId && this.canAccessBudget(b, userId, false));
+      if (!budget) return null;
+      const cat = budget.categories?.find(c => c.id === categoryId);
+      if (!cat) return null;
+      const item = itemId ? (cat.items?.find(i => i.id === itemId) || cat.subcategories?.find(i => i.id === itemId) || null) : null;
+      return {
+        budgetId: budget.id,
+        budgetName: budget.name,
+        currency: budget.currency,
+        categoryId: cat.id,
+        categoryName: cat.name,
+        categoryIcon: cat.icon || 'Folder',
+        itemId: item?.id || null,
+        itemName: item?.name || null,
+        nature: item?.nature || 'esencial'
+      };
+    };
+
+    // 1. Reglas automáticas configuradas
+    const rules = this.getRules();
+    for (const rule of rules) {
+      const kw = (rule.keyword || '').toLowerCase().trim();
+      if (!kw) continue;
+      if ((normMerchant && normMerchant.includes(kw)) || (normCard && normCard.includes(kw))) {
+        const details = resolveDetails(rule.budgetId, rule.categoryId, rule.itemId);
+        if (details) {
+          return {
+            ...details,
+            confidence: 'high',
+            reason: `Regla configurada para "${rule.keyword}"`
+          };
+        }
+      }
+    }
+
+    // 2. Historial de compras clasificadas
+    const vouchers = this.getVouchers().filter(v => v.status === 'classified' && v.budgetId && v.categoryId);
+
+    // 2A. Coincidencia por Comercio Y Tarjeta (Máxima afinidad)
+    if (normMerchant && normCard) {
+      for (const v of vouchers) {
+        const vMerch = (v.merchant || '').toLowerCase();
+        const vBank = (v.bank || '').toLowerCase();
+        const merchMatches = vMerch.includes(normMerchant) || normMerchant.includes(vMerch);
+        const cardMatches = vBank.includes(normCard) || normCard.includes(vBank);
+        if (merchMatches && cardMatches) {
+          const details = resolveDetails(v.budgetId, v.categoryId, v.itemId);
+          if (details) {
+            return {
+              ...details,
+              confidence: 'very_high',
+              reason: `Basado en compras en "${v.merchant}" con tu tarjeta "${card}"`
+            };
+          }
+        }
+      }
+    }
+
+    // 2B. Coincidencia por Comercio
+    if (normMerchant) {
+      for (const v of vouchers) {
+        const vMerch = (v.merchant || '').toLowerCase();
+        if (vMerch.includes(normMerchant) || normMerchant.includes(vMerch)) {
+          const details = resolveDetails(v.budgetId, v.categoryId, v.itemId);
+          if (details) {
+            return {
+              ...details,
+              confidence: 'medium',
+              reason: `Basado en compras anteriores en "${v.merchant}"`
+            };
+          }
+        }
+      }
+    }
+
+    // 2C. Si no hay comercio pero sí tarjeta (uso habitual de la tarjeta)
+    if (!normMerchant && normCard) {
+      for (const v of vouchers) {
+        const vBank = (v.bank || '').toLowerCase();
+        if (vBank.includes(normCard) || normCard.includes(vBank)) {
+          const details = resolveDetails(v.budgetId, v.categoryId, v.itemId);
+          if (details) {
+            return {
+              ...details,
+              confidence: 'low',
+              reason: `Basado en el uso habitual de tu tarjeta "${card}"`
+            };
+          }
+        }
+      }
+    }
+
+    // Sin información previa: devolver null (requisito explícito)
     return null;
   },
 

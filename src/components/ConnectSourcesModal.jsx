@@ -24,6 +24,12 @@ export function ConnectSourcesModal({
 }) {
   const [activeTab, setActiveTab] = useState('applepay'); // 'applepay' | 'imap' | 'paste'
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedQuickUrl, setCopiedQuickUrl] = useState(false);
+  const [simMerchant, setSimMerchant] = useState('Automercado Escazú');
+  const [simCard, setSimCard] = useState('Visa BAC');
+  const [simAmount, setSimAmount] = useState('14500');
+  const [simFeedback, setSimFeedback] = useState(null);
+  const [isSimulating, setIsSimulating] = useState(false);
 
   // IMAP form
   const [emailUser, setEmailUser] = useState(settings?.emailImapConfig?.user || '');
@@ -213,7 +219,7 @@ export function ConnectSourcesModal({
         </div>
 
         <div className="modal-body">
-          {/* TAB 1: APPLE PAY */}
+          {/* TAB 1: APPLE SHORTCUTS / APPLE PAY */}
           {activeTab === 'applepay' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{
@@ -227,17 +233,19 @@ export function ConnectSourcesModal({
               }}>
                 <div style={{ fontWeight: 800, color: 'var(--accent-emerald-light)', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <ShieldCheck size={18} />
-                  <span>¿Cómo funciona Apple Pay en tiempo real?</span>
+                  <span>Atajos de Apple (iOS Shortcuts) & Sugerencias Inteligentes</span>
                 </div>
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  Por privacidad, Apple no permite que páginas web lean tus tarjetas. Sin embargo, en iOS existe la función nativa de <strong>Automatizaciones de Atajos</strong>: cada vez que tú o tu esposa paguen con Apple Pay en el iPhone o Apple Watch, la app envía el comercio y monto a tu servidor al instante.
+                  Puedes capturar tus gastos en el iPhone de dos formas: mediante <strong>Automatización en Segundo Plano</strong> (Apple Pay al pagar) o mediante un <strong>Atajo Rápido en tu Pantalla de Inicio</strong>. El sistema analiza automáticamente el <strong>comercio</strong> y la <strong>tarjeta</strong> para sugerir el presupuesto y partida correcta; si no hay información previa, te permitirá elegirlo libremente.
                 </p>
               </div>
 
-              {/* Tu Webhook URL */}
-              <div>
-                <label className="form-label">Tu URL Webhook Personal para Atajos de iPhone</label>
-                <div style={{ display: 'flex', gap: '8px' }}>
+              {/* OPCIÓN 1: ATAJO AUTOMÁTICO EN SEGUNDO PLANO */}
+              <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '16px' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '8px', color: 'var(--accent-emerald-light)' }}>
+                  Opción 1: Webhook para Transacción Apple Pay (Segundo Plano)
+                </div>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
                   <input
                     type="text"
                     className="input-text font-mono"
@@ -250,34 +258,155 @@ export function ConnectSourcesModal({
                     <span>{copiedUrl ? 'Copiado' : 'Copiar'}</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Pasos en iPhone */}
-              <div style={{
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                padding: '16px'
-              }}>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '10px' }}>
-                  Pasos para configurarlo en el iPhone de tu esposa o el tuyo (1 minuto):
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  En la app <strong>Atajos de iOS</strong> ➔ pestaña <strong>Automatización</strong> ➔ <strong>Transacción (Apple Pay)</strong> ➔ Acción <strong>"Obtener contenido de URL"</strong> en método <strong>POST</strong> enviando:
+                  <code style={{ display: 'block', background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', margin: '6px 0', fontFamily: 'monospace', fontSize: '0.75rem', color: '#a5b4fc' }}>
+                    {`{"amount": Importe, "merchant": Comercio, "card": Tarjeta, "autoClassify": true}`}
+                  </code>
                 </div>
-                <ol style={{ paddingLeft: '20px', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  <li>Abre la app <strong>Atajos (Shortcuts)</strong> en el iPhone y toca la pestaña <strong>Automatización</strong>.</li>
-                  <li>Toca <strong>Nueva automatización</strong> y selecciona <strong>"Transacción" (Apple Pay)</strong>.</li>
-                  <li>Selecciona cualquier tarjeta y marca <em>"Ejecutar de inmediato"</em>.</li>
-                  <li>Agrega la acción <strong>"Obtener contenido de URL"</strong>, pega tu URL Webhook arriba en método <strong>POST</strong> con el comercio y monto.</li>
-                </ol>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  ¿Quieres probar cómo se recibe un pago de Apple Pay?
-                </span>
-                <button className="btn btn-secondary" onClick={handleSimulateApplePay}>
-                  <Sparkles size={14} style={{ color: 'var(--accent-amber)' }} />
-                  <span>Simular Pago Instantáneo de Apple Pay</span>
-                </button>
+              {/* OPCIÓN 2: ATAJO RÁPIDO CON PANTALLA PRE-LLENADA */}
+              <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '16px' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '8px', color: 'var(--accent-cyan)' }}>
+                  Opción 2: Atajo para Abrir la App con Datos Listos
+                </div>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                  <input
+                    type="text"
+                    className="input-text font-mono"
+                    readOnly
+                    value={`${window.location.origin}/?shortcut=1&amount=...&merchant=...&card=...`}
+                    style={{ fontSize: '0.8rem', color: 'var(--accent-cyan)' }}
+                  />
+                  <button 
+                    className="btn btn-secondary" 
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/?shortcut=1&amount=[Importe]&merchant=[Comercio]&card=[Tarjeta]`);
+                      setCopiedQuickUrl(true);
+                      setTimeout(() => setCopiedQuickUrl(false), 2000);
+                    }}
+                  >
+                    {copiedQuickUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
+                    <span>{copiedQuickUrl ? 'Copiado' : 'Copiar'}</span>
+                  </button>
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Al usar la acción <strong>"Abrir URL"</strong> en Atajos, abre inmediatamente el formulario responsive en tu celular con el comercio, monto y tarjeta listos para confirmar con un toque.
+                </div>
+              </div>
+
+              {/* PROBADOR / SIMULADOR EN VIVO */}
+              <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Sparkles size={16} style={{ color: 'var(--accent-amber)' }} />
+                  <span>Probar Sugerencia de Atajo en Vivo</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '10px' }}>
+                  <input
+                    type="text"
+                    className="input-text"
+                    placeholder="Comercio (ej: Automercado)"
+                    value={simMerchant}
+                    onChange={(e) => setSimMerchant(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="input-text"
+                    placeholder="Tarjeta (ej: Visa BAC)"
+                    value={simCard}
+                    onChange={(e) => setSimCard(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    className="input-text"
+                    placeholder="Monto"
+                    value={simAmount}
+                    onChange={(e) => setSimAmount(e.target.value)}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button 
+                    type="button" 
+                    className="btn btn-secondary"
+                    disabled={isSimulating}
+                    onClick={async () => {
+                      setIsSimulating(true);
+                      setSimFeedback(null);
+                      try {
+                        const res = await fetch(`/api/shortcuts/suggest?token=${settings.applePayWebhookToken}&merchant=${encodeURIComponent(simMerchant)}&card=${encodeURIComponent(simCard)}`);
+                        const data = await res.json();
+                        setSimFeedback(data);
+                      } catch (err) {
+                        setSimFeedback({ error: err.message });
+                      } finally {
+                        setIsSimulating(false);
+                      }
+                    }}
+                  >
+                    {isSimulating ? 'Consultando...' : '🔍 Probar Detección de Sugerencia'}
+                  </button>
+
+                  <button 
+                    type="button" 
+                    className="btn btn-primary"
+                    disabled={isSimulating}
+                    onClick={async () => {
+                      setIsSimulating(true);
+                      setSimFeedback(null);
+                      try {
+                        const res = await fetch(`/api/shortcuts/expense?token=${settings.applePayWebhookToken}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            merchant: simMerchant,
+                            card: simCard,
+                            amount: Number(simAmount) || 1000,
+                            currency: 'CRC',
+                            autoClassify: true
+                          })
+                        });
+                        const data = await res.json();
+                        setSimFeedback(data);
+                      } catch (err) {
+                        setSimFeedback({ error: err.message });
+                      } finally {
+                        setIsSimulating(false);
+                      }
+                    }}
+                  >
+                    <Smartphone size={15} />
+                    <span>Simular Envío Completo de Atajo</span>
+                  </button>
+                </div>
+
+                {simFeedback && (
+                  <div style={{ 
+                    marginTop: '10px', 
+                    padding: '10px 12px', 
+                    borderRadius: 'var(--radius-md)', 
+                    background: simFeedback.hasSuggestion || simFeedback.classified ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+                    border: `1px solid ${simFeedback.hasSuggestion || simFeedback.classified ? 'rgba(16, 185, 129, 0.3)' : 'var(--border-subtle)'}`,
+                    fontSize: '0.8rem'
+                  }}>
+                    {simFeedback.hasSuggestion && (
+                      <div style={{ color: '#34d399', fontWeight: 700 }}>
+                        ✓ Sugerencia detectada: {simFeedback.suggestion.budgetName} › {simFeedback.suggestion.categoryName} {simFeedback.suggestion.itemName ? `› ${simFeedback.suggestion.itemName}` : ''} ({simFeedback.suggestion.reason})
+                      </div>
+                    )}
+                    {!simFeedback.hasSuggestion && simFeedback.hasSuggestion !== undefined && (
+                      <div style={{ color: 'var(--text-secondary)' }}>
+                        ℹ️ No se detectaron compras previas para este comercio y tarjeta (Sin sugerencia, para elección manual).
+                      </div>
+                    )}
+                    {simFeedback.message && (
+                      <div style={{ marginTop: '4px', color: 'var(--text-primary)' }}>
+                        {simFeedback.message}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}

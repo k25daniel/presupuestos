@@ -34,7 +34,6 @@ export function CreateBudgetModal({
   const [template, setTemplate] = useState('empty');
   const [incomeEstimate, setIncomeEstimate] = useState('');
   const [isProject, setIsProject] = useState(false);
-  const [nature, setNature] = useState('esencial');
   const [isMain, setIsMain] = useState(false);
 
   const handleSubmit = (e) => {
@@ -48,7 +47,6 @@ export function CreateBudgetModal({
       month: isProject ? 'none' : currentMonth,
       incomeEstimate: Number(incomeEstimate) || 0,
       template,
-      nature,
       isMain
     });
 
@@ -160,46 +158,6 @@ export function CreateBudgetModal({
                 <option value="viaje">✈️ Viaje (Vuelos & Hospedaje, Comidas en Viaje, Tours & Compras)</option>
                 <option value="personal">👤 Personal (Restaurantes, Ocio, Suscripciones, Ropa)</option>
               </select>
-            </div>
-
-            {/* Naturaleza del Gasto (Obligatorio) */}
-            <div>
-              <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>Naturaleza del Presupuesto</span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--accent-color)', fontWeight: 700 }}>* Obligatorio</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                {[
-                  { id: 'esencial', label: 'Esencial', desc: 'Regla 50%', icon: '🛡️', color: '#10b981' },
-                  { id: 'no_esencial', label: 'No Esencial', desc: 'Regla 30%', icon: '✨', color: '#f59e0b' },
-                  { id: 'ahorro', label: 'Ahorro', desc: 'Regla 20%', icon: '🌱', color: '#6366f1' }
-                ].map(nat => (
-                  <button
-                    key={nat.id}
-                    type="button"
-                    onClick={() => setNature(nat.id)}
-                    style={{
-                      padding: '10px 6px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: nature === nat.id ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)',
-                      border: `1px solid ${nature === nat.id ? nat.color : 'var(--border-subtle)'}`,
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '3px'
-                    }}
-                  >
-                    <span style={{ fontSize: '1.2rem' }}>{nat.icon}</span>
-                    <span style={{ fontWeight: 700, fontSize: '0.8rem', color: nature === nat.id ? nat.color : 'inherit' }}>
-                      {nat.label}
-                    </span>
-                    <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{nat.desc}</span>
-                  </button>
-                ))}
-              </div>
             </div>
 
             {/* Jerarquía: Presupuesto Principal vs Secundario */}

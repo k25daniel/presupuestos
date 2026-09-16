@@ -71,6 +71,7 @@ export function App() {
   const [showVouchersModal, setShowVouchersModal] = useState(false);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
+  const [initialExpenseData, setInitialExpenseData] = useState(null);
   const [showChangePinModal, setShowChangePinModal] = useState(false);
   const [showProfileCustomizationModal, setShowProfileCustomizationModal] = useState(false);
 
@@ -136,6 +137,31 @@ export function App() {
     };
     window.addEventListener('auth:expired', handleExpired);
     return () => window.removeEventListener('auth:expired', handleExpired);
+  }, []);
+
+  // Detección de parámetros de URL desde Atajos de Apple (iOS Shortcuts)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hasShortcutTrigger = 
+      searchParams.get('shortcut') || 
+      searchParams.get('addExpense') || 
+      searchParams.get('nuevoGasto') || 
+      searchParams.get('amount') || 
+      searchParams.get('monto') || 
+      searchParams.get('merchant') || 
+      searchParams.get('comercio');
+
+    if (hasShortcutTrigger) {
+      setInitialExpenseData({
+        amount: searchParams.get('amount') || searchParams.get('monto') || '',
+        merchant: searchParams.get('merchant') || searchParams.get('comercio') || '',
+        card: searchParams.get('card') || searchParams.get('tarjeta') || '',
+        currency: searchParams.get('currency') || searchParams.get('moneda') || ''
+      });
+      setShowAddExpenseModal(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
   }, []);
 
   useEffect(() => {
@@ -357,14 +383,18 @@ export function App() {
   };
 
   const handleAddManualExpense = async (payload) => {
-    const created = await api.addManualVoucher(payload);
+    const created = await api.addManualVoucher({
+      ...payload,
+      targetBudgetId: payload.targetBudgetId || payload.budgetId || activeBudget?.id
+    });
     if (created) {
       await api.classifyVoucher({
         voucherId: created.id,
-        budgetId: payload.targetBudgetId,
+        budgetId: payload.targetBudgetId || payload.budgetId || activeBudget?.id,
         categoryId: payload.categoryId,
-        itemId: payload.itemId,
-        createRule: false
+        itemId: payload.itemId || payload.subcategoryId,
+        createRule: Boolean(payload.createRule),
+        ruleKeyword: payload.merchant || payload.customMerchant
       });
       await loadData();
     }
@@ -417,6 +447,7 @@ export function App() {
         onOpenAddExpense={() => setShowAddExpenseModal(true)}
         onOpenShareBudget={() => setShowShareBudgetModal(true)}
         onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
+        onOpenConnectSources={() => setShowConnectSourcesModal(true)}
         currentUser={currentUser}
         onOpenChangePin={() => setShowChangePinModal(true)}
         onOpenProfileCustomization={() => setShowProfileCustomizationModal(true)}
@@ -633,13 +664,17 @@ export function App() {
         />
       )}
 
-      {/* MODAL NUEVO GASTO MANUAL */}
+      {/* MODAL NUEVO GASTO MANUAL / ATAJOS DE APPLE */}
       {showAddExpenseModal && (
         <AddExpenseModal
           budgets={budgets}
           activeBudgetId={activeBudgetId}
           currentMonth={currentMonth}
-          onClose={() => setShowAddExpenseModal(false)}
+          initialData={initialExpenseData}
+          onClose={() => {
+            setShowAddExpenseModal(false);
+            setInitialExpenseData(null);
+          }}
           onAddManualExpense={handleAddManualExpense}
         />
       )}

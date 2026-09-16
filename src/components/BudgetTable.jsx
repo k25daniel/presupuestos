@@ -59,6 +59,7 @@ export function BudgetTable({
   const [addingItemInCat, setAddingItemInCat] = useState(null);
   const [newItemName, setNewItemName] = useState('');
   const [newItemBudgeted, setNewItemBudgeted] = useState('');
+  const [newItemNature, setNewItemNature] = useState('esencial');
 
   const [showAddCategoryModal, setShowAddCategoryModal] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -105,10 +106,12 @@ export function BudgetTable({
     onAddItem({
       categoryId: catId,
       name: newItemName.trim(),
-      budgeted: Number(newItemBudgeted) || 0
+      budgeted: Number(newItemBudgeted) || 0,
+      nature: newItemNature || 'esencial'
     });
     setNewItemName('');
     setNewItemBudgeted('');
+    setNewItemNature('esencial');
     setAddingItemInCat(null);
   };
 
@@ -310,6 +313,45 @@ export function BudgetTable({
                         <div className="item-name-cell">
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
                             <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>{item.name}</span>
+
+                            {/* Selector de Naturaleza de la Subcategoría */}
+                            <select
+                              value={item.nature || 'esencial'}
+                              onChange={(e) => {
+                                onUpdateItem({
+                                  categoryId: category.id,
+                                  itemId: item.id,
+                                  subcategoryId: item.id,
+                                  name: item.name,
+                                  budgeted: item.budgeted,
+                                  nature: e.target.value
+                                });
+                              }}
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                borderRadius: '12px',
+                                padding: '2px 8px',
+                                cursor: 'pointer',
+                                border: '1px solid',
+                                background: (item.nature || 'esencial') === 'ahorro'
+                                  ? 'rgba(99, 102, 241, 0.18)'
+                                  : (item.nature === 'no_esencial' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.18)'),
+                                color: (item.nature || 'esencial') === 'ahorro'
+                                  ? '#a5b4fc'
+                                  : (item.nature === 'no_esencial' ? '#fcd34d' : '#6ee7b7'),
+                                borderColor: (item.nature || 'esencial') === 'ahorro'
+                                  ? 'rgba(99, 102, 241, 0.4)'
+                                  : (item.nature === 'no_esencial' ? 'rgba(245, 158, 11, 0.4)' : 'rgba(16, 185, 129, 0.4)'),
+                                outline: 'none'
+                              }}
+                              title="Clasificar subcategoría: Esencial (50%), No Esencial (30%), Ahorro (20%)"
+                            >
+                              <option value="esencial" style={{ background: '#0f172a', color: '#6ee7b7' }}>🛡️ Esencial</option>
+                              <option value="no_esencial" style={{ background: '#0f172a', color: '#fcd34d' }}>✨ No Esencial</option>
+                              <option value="ahorro" style={{ background: '#0f172a', color: '#a5b4fc' }}>🌱 Ahorro</option>
+                            </select>
+
                             {hasExpenses && (
                               <button 
                                 type="button"
@@ -457,6 +499,16 @@ export function BudgetTable({
                     value={newItemBudgeted}
                     onChange={(e) => setNewItemBudgeted(e.target.value)}
                   />
+                  <select
+                    className="select-input"
+                    value={newItemNature}
+                    onChange={(e) => setNewItemNature(e.target.value)}
+                    style={{ minWidth: '130px', padding: '7px 10px', borderRadius: '8px', fontSize: '0.85rem' }}
+                  >
+                    <option value="esencial">🛡️ Esencial</option>
+                    <option value="no_esencial">✨ No Esencial</option>
+                    <option value="ahorro">🌱 Ahorro</option>
+                  </select>
                   <button 
                     className="btn btn-primary"
                     onClick={() => handleAddItemSubmit(category.id)}
@@ -469,6 +521,7 @@ export function BudgetTable({
                       setAddingItemInCat(null);
                       setNewItemName('');
                       setNewItemBudgeted('');
+                      setNewItemNature('esencial');
                     }}
                   >
                     Cancelar
