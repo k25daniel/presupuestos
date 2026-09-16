@@ -286,25 +286,11 @@ export function BudgetTable({
             {/* Lista de Subcategorías */}
             <div className="items-list">
               {((category.subcategories || category.items)?.length > 0) && (
-                <div className="desktop-only-group" style={{
-                  display: 'grid',
-                  gridTemplateColumns: '2fr 3.4fr 1fr 40px',
-                  gap: '12px',
-                  padding: '6px 14px',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: 'var(--text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                  borderBottom: '1px solid var(--border-subtle)',
-                  marginBottom: '4px'
-                }}>
+                <div className="items-table-header">
                   <div>Subcategoría</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.2fr 1fr', gap: '12px' }}>
-                    <div>Presupuestado</div>
-                    <div>Gastado Real</div>
-                    <div>Disponible</div>
-                  </div>
+                  <div>Presupuestado</div>
+                  <div>Gastado Real</div>
+                  <div>Disponible</div>
                   <div style={{ textAlign: 'right' }}>% Ejecución</div>
                   <div></div>
                 </div>
@@ -411,7 +397,7 @@ export function BudgetTable({
                         </div>
 
                         {/* Bloque de estadísticas y montos */}
-                        <div className="item-stats-grid">
+                        <div className="item-stats-group">
                           {/* Presupuestado Editable */}
                           <div className="item-cell-wrap">
                             <span className="mobile-stat-label mobile-only-row">Presupuestado</span>
@@ -488,7 +474,7 @@ export function BudgetTable({
                         </div>
 
                         {/* Botón Eliminar Desktop */}
-                        <div className="desktop-only-group">
+                        <div className="item-action-cell desktop-action-cell">
                           <button
                             className="delete-btn"
                             title="Eliminar subcategoría"
