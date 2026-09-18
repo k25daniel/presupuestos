@@ -1187,9 +1187,17 @@ export const storage = {
     const user = this.getUserById(userId);
     if (!user) return null;
     const newToken = 'whk_' + Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 6);
+    // Guardar el nuevo token y borrar explícitamente los tokens anteriores
     user.webhookToken = newToken;
     user.applePayWebhookToken = newToken;
+    user.revokedTokens = user.revokedTokens || [];
     this.saveUser(user);
+    // Si es Kevin, también limpiar el token global de settings para anular el fallback
+    if (userId === 'usr_kevin') {
+      const settings = this.getSettings();
+      settings.applePayWebhookToken = newToken;
+      this.saveSettings(settings);
+    }
     return newToken;
   },
 
@@ -1198,18 +1206,20 @@ export const storage = {
     const cleanToken = token.trim();
     const users = this.getUsers();
     
-    // 1. Buscar si coincide con el token personal de algún usuario
+    // Buscar usuario cuyo token activo coincida exactamente
     const foundUser = users.find(u => 
       (u.webhookToken && u.webhookToken === cleanToken) || 
       (u.applePayWebhookToken && u.applePayWebhookToken === cleanToken)
     );
     if (foundUser) return foundUser;
 
-    // 2. Si coincide con el token de settings de compatibilidad para usr_kevin
+    // Fallback de compatibilidad para Kevin: solo si Kevin NO tiene aún un token personal propio
+    // (es decir, nunca ha rotado). Si ya tiene webhookToken, el token de settings quedó obsoleto.
     const settings = this.getSettings();
     if (settings.applePayWebhookToken && settings.applePayWebhookToken === cleanToken) {
       const kevin = this.getUserById('usr_kevin');
-      if (kevin) {
+      if (kevin && !kevin.webhookToken && !kevin.applePayWebhookToken) {
+        // Primera vez: asignar el token global a Kevin y guardarlo
         kevin.webhookToken = cleanToken;
         kevin.applePayWebhookToken = cleanToken;
         this.saveUser(kevin);
