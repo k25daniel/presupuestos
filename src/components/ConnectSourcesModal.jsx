@@ -11,7 +11,10 @@ import {
   Send,
   HelpCircle,
   Flame,
-  ArrowRight
+  ArrowRight,
+  RefreshCw,
+  Lock,
+  List
 } from 'lucide-react';
 
 export function ConnectSourcesModal({
@@ -19,10 +22,18 @@ export function ConnectSourcesModal({
   settings
 }) {
   // Opciones: 'background' | 'quicklink' | 'simulator'
-  // Por defecto se abre la primera opción o null si todas están colapsadas
   const [openOption, setOpenOption] = useState('background');
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedListUrl, setCopiedListUrl] = useState(false);
   const [copiedQuickUrl, setCopiedQuickUrl] = useState(false);
+  const [currentToken, setCurrentToken] = useState(settings?.applePayWebhookToken || '');
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
+  useEffect(() => {
+    if (settings?.applePayWebhookToken) {
+      setCurrentToken(settings.applePayWebhookToken);
+    }
+  }, [settings?.applePayWebhookToken]);
 
   // Estados del simulador
   const [simMerchant, setSimMerchant] = useState('Automercado Escazú');
@@ -31,7 +42,10 @@ export function ConnectSourcesModal({
   const [simFeedback, setSimFeedback] = useState(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
-  const webhookUrl = settings?.applePayWebhookUrl || `${window.location.origin}/api/webhook/apple-pay?token=${settings?.applePayWebhookToken || ''}`;
+  const webhookUrl = settings?.applePayWebhookUrl?.replace(/token=[^&]+/, `token=${currentToken}`) 
+    || `${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`;
+  const shortcutsListUrl = settings?.shortcutsListUrl?.replace(/token=[^&]+/, `token=${currentToken}`) 
+    || `${window.location.origin}/api/shortcuts/list?token=${currentToken}`;
   const quickOpenUrl = `${window.location.origin}/?shortcut=1&amount=[Importe]&merchant=[Comercio]&card=[Tarjeta]`;
 
   const handleCopyWebhook = () => {
@@ -40,10 +54,32 @@ export function ConnectSourcesModal({
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
+  const handleCopyListUrl = () => {
+    navigator.clipboard.writeText(shortcutsListUrl);
+    setCopiedListUrl(true);
+    setTimeout(() => setCopiedListUrl(false), 2000);
+  };
+
   const handleCopyQuickUrl = () => {
     navigator.clipboard.writeText(quickOpenUrl);
     setCopiedQuickUrl(true);
     setTimeout(() => setCopiedQuickUrl(false), 2000);
+  };
+
+  const handleRegenerateToken = async () => {
+    if (!window.confirm('¿Deseas generar un nuevo token privado? Si lo haces, deberás actualizar la URL en los Atajos de tu celular.')) return;
+    setIsRegenerating(true);
+    try {
+      const res = await fetch('/api/settings/regenerate-token', { method: 'POST' });
+      const data = await res.json();
+      if (data.applePayWebhookToken) {
+        setCurrentToken(data.applePayWebhookToken);
+      }
+    } catch (e) {
+      alert('Error regenerando token: ' + e.message);
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   const toggleOption = (opt) => {
@@ -146,34 +182,119 @@ export function ConnectSourcesModal({
                 borderTop: '1px solid rgba(255, 255, 255, 0.05)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px',
+                gap: '14px',
                 animation: 'fadeIn 0.2s ease'
               }}>
-                <div style={{ marginTop: '12px' }}>
-                  <label className="stat-pill-label" style={{ marginBottom: '4px', display: 'block' }}>
-                    Tu URL de Webhook Personal
-                  </label>
+                {/* Banner de Seguridad y Privacidad */}
+                <div style={{
+                  marginTop: '12px',
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '10px'
+                }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                    <Lock size={16} style={{ color: '#34d399', marginTop: '2px', flexShrink: 0 }} />
+                    <div style={{ fontSize: '0.78rem', color: '#e2e8f0', lineHeight: 1.45 }}>
+                      <strong style={{ color: '#34d399' }}>Enlace Privado y Personal:</strong> Cada usuario cuenta con su propia clave única. Ningún otro usuario puede acceder a tus presupuestos ni registrar gastos en tu cuenta.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRegenerateToken}
+                    disabled={isRegenerating}
+                    title="Regenerar tu clave privada si deseas revocar el acceso anterior"
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(255, 255, 255, 0.15)',
+                      borderRadius: '6px',
+                      padding: '4px 8px',
+                      fontSize: '0.72rem',
+                      color: 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
+                    }}
+                  >
+                    <RefreshCw size={12} style={{ animation: isRegenerating ? 'spin 1s linear infinite' : 'none' }} />
+                    <span>{isRegenerating ? 'Regenerando...' : 'Nueva Clave'}</span>
+                  </button>
+                </div>
+
+                {/* URL 1: Consulta de Categorías (GET) */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label className="stat-pill-label" style={{ fontWeight: 600 }}>
+                      1. Enlace para consultar tus categorías (GET)
+                    </label>
+                    <span style={{ fontSize: '0.7rem', color: '#a5b4fc', fontFamily: 'JetBrains Mono, monospace' }}>
+                      GET /api/shortcuts/list
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      className="input-text font-mono"
+                      readOnly
+                      value={shortcutsListUrl}
+                      style={{ fontSize: '0.78rem', color: '#818cf8', background: 'rgba(15, 23, 42, 0.6)' }}
+                    />
+                    <button 
+                      className="btn btn-secondary" 
+                      onClick={handleCopyListUrl}
+                      style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
+                    >
+                      {copiedListUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
+                      <span>{copiedListUrl ? 'Copiado' : 'Copiar'}</span>
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                    Devuelve tus presupuestos y subcategorías para que el atajo te pregunte en cuál meter el gasto.
+                  </div>
+                </div>
+
+                {/* URL 2: Registro de Gasto (POST) */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label className="stat-pill-label" style={{ fontWeight: 600 }}>
+                      2. Enlace para registrar el gasto en tu cuenta (POST)
+                    </label>
+                    <span style={{ fontSize: '0.7rem', color: '#34d399', fontFamily: 'JetBrains Mono, monospace' }}>
+                      POST /api/webhook/apple-pay
+                    </span>
+                  </div>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="text"
                       className="input-text font-mono"
                       readOnly
                       value={webhookUrl}
-                      style={{ fontSize: '0.8rem', color: 'var(--accent-emerald-light)' }}
+                      style={{ fontSize: '0.78rem', color: 'var(--accent-emerald-light)', background: 'rgba(15, 23, 42, 0.6)' }}
                     />
                     <button 
                       className="btn btn-primary" 
                       onClick={handleCopyWebhook}
-                      style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+                      style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
                     >
                       {copiedUrl ? <Check size={16} /> : <Copy size={16} />}
                       <span>{copiedUrl ? 'Copiado' : 'Copiar'}</span>
                     </button>
                   </div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                    Guarda la compra en tu cuenta y en la categoría que hayas elegido (o la auto-clasifica).
+                  </div>
                 </div>
 
+                {/* Guía paso a paso */}
                 <div style={{
-                  background: 'rgba(0, 0, 0, 0.25)',
+                  background: 'rgba(0, 0, 0, 0.3)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '12px 14px',
@@ -181,33 +302,58 @@ export function ConnectSourcesModal({
                   lineHeight: 1.5,
                   color: 'var(--text-secondary)'
                 }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    Pasos en tu iPhone (Español / English):
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Smartphone size={16} style={{ color: '#38bdf8' }} />
+                    <span>Cómo configurarlo en tu iPhone (Español / English):</span>
                   </div>
-                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <li>Abre la app <strong>Atajos</strong> (o <strong>Shortcuts</strong> si tu iPhone está en inglés).</li>
-                    <li>Ve a la pestaña <strong>Automatización (Automation)</strong> ➔ toca <strong>"+"</strong>.</li>
-                    <li>Elige el disparador <strong>Transacción (Transaction / Apple Pay)</strong> y selecciona tu tarjeta.</li>
-                    <li>Agrega la acción <strong>"Obtener contenido de URL" (Get Contents of URL)</strong> con método <strong>POST</strong>.</li>
-                    <li>Pega tu URL de Webhook y en el cuerpo JSON (Request Body) envía:</li>
-                  </ol>
-                  <code style={{ 
-                    display: 'block', 
-                    background: 'rgba(15, 23, 42, 0.7)', 
-                    padding: '8px 10px', 
-                    borderRadius: '6px', 
-                    margin: '8px 0 4px 0', 
-                    fontFamily: 'JetBrains Mono, monospace', 
-                    fontSize: '0.74rem', 
-                    color: '#a5b4fc' 
-                  }}>
-                    {`{"amount": Amount, "merchant": Merchant, "card": Card, "autoClassify": true}`}
-                  </code>
-                  <div style={{ fontSize: '0.72rem', color: '#93c5fd', marginTop: '4px' }}>
-                    🌐 <em>Acepta campos tanto en inglés (Amount, Merchant, Card) como en español (Importe/Monto, Comercio, Tarjeta).</em>
+                  
+                  <div style={{ marginBottom: '8px' }}>
+                    <div style={{ color: '#e2e8f0', fontWeight: 600, fontSize: '0.78rem', marginBottom: '4px' }}>
+                      Opción A: Preguntarme la categoría al pagar
+                    </div>
+                    <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <li>Crea una <strong>Automatización</strong> con el disparador <strong>Transacción (Transaction)</strong>.</li>
+                      <li>Acción 1: <strong>"Obtener contenido de URL"</strong> (Método <strong>GET</strong>) pegando el <strong>Enlace 1</strong>.</li>
+                      <li>Acción 2: <strong>"Elegir de la lista"</strong> (Choose from List), seleccionando el resultado anterior.</li>
+                      <li>Acción 3: <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) pegando el <strong>Enlace 2</strong> con el cuerpo JSON:</li>
+                    </ol>
+                    <code style={{ 
+                      display: 'block', 
+                      background: 'rgba(15, 23, 42, 0.8)', 
+                      padding: '8px 10px', 
+                      borderRadius: '6px', 
+                      margin: '6px 0', 
+                      fontFamily: 'JetBrains Mono, monospace', 
+                      fontSize: '0.73rem', 
+                      color: '#a5b4fc' 
+                    }}>
+                      {`{"amount": Amount, "merchant": Merchant, "card": Card, "category": Elegir de la lista}`}
+                    </code>
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: '#34d399', marginTop: '4px' }}>
-                    💡 <em>Tip: Activa "Ejecutar inmediatamente" (Run Immediately) para que no requiera confirmación.</em>
+
+                  <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.07)', paddingTop: '8px', marginTop: '8px' }}>
+                    <div style={{ color: '#e2e8f0', fontWeight: 600, fontSize: '0.78rem', marginBottom: '4px' }}>
+                      Opción B: 100% automático en segundo plano (sin tocar la pantalla)
+                    </div>
+                    <p style={{ margin: 0, fontSize: '0.76rem' }}>
+                      Solo agrega la acción <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) con el <strong>Enlace 2</strong> y activa <em>"Ejecutar inmediatamente" (Run Immediately)</em>:
+                    </p>
+                    <code style={{ 
+                      display: 'block', 
+                      background: 'rgba(15, 23, 42, 0.8)', 
+                      padding: '6px 10px', 
+                      borderRadius: '6px', 
+                      margin: '6px 0', 
+                      fontFamily: 'JetBrains Mono, monospace', 
+                      fontSize: '0.73rem', 
+                      color: '#34d399' 
+                    }}>
+                      {`{"amount": Amount, "merchant": Merchant, "card": Card, "autoClassify": true}`}
+                    </code>
+                  </div>
+
+                  <div style={{ fontSize: '0.72rem', color: '#93c5fd', marginTop: '6px' }}>
+                    🌐 <em>Acepta variables en español (Importe, Comercio, Tarjeta) o en inglés (Amount, Merchant, Card).</em>
                   </div>
                 </div>
               </div>
@@ -426,7 +572,7 @@ export function ConnectSourcesModal({
                       setIsSimulating(true);
                       setSimFeedback(null);
                       try {
-                        const res = await fetch(`/api/shortcuts/suggest?token=${settings?.applePayWebhookToken || ''}&merchant=${encodeURIComponent(simMerchant)}&card=${encodeURIComponent(simCard)}`);
+                        const res = await fetch(`/api/shortcuts/suggest?token=${currentToken || settings?.applePayWebhookToken || ''}&merchant=${encodeURIComponent(simMerchant)}&card=${encodeURIComponent(simCard)}`);
                         const data = await res.json();
                         setSimFeedback(data);
                       } catch (err) {
@@ -441,13 +587,13 @@ export function ConnectSourcesModal({
 
                   <button 
                     type="button" 
-                    className="btn btn-primary"
+                    className="btn btn-primary" 
                     disabled={isSimulating}
                     onClick={async () => {
                       setIsSimulating(true);
                       setSimFeedback(null);
                       try {
-                        const res = await fetch(`/api/shortcuts/expense?token=${settings?.applePayWebhookToken || ''}`, {
+                        const res = await fetch(`/api/shortcuts/expense?token=${currentToken || settings?.applePayWebhookToken || ''}`, {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({

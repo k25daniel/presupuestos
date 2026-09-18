@@ -894,27 +894,31 @@ app.post('/api/vouchers/demo-seed', requireAuth, (req, res) => {
 });
 
 // ---------------- WEBHOOK APPLE PAY & ATAJOS DE APPLE (IOS SHORTCUTS) ----------------
-// Middleware de autenticación flexible: acepta token en query string o header de sesión Bearer
+// Middleware de autenticación flexible: identifica al usuario por su token personal único o sesión Bearer
 const authenticateShortcutOrWebhook = (req, res, next) => {
   const token = req.query.token || req.headers['x-webhook-token'];
-  const settings = storage.getSettings();
-  if (token && token === settings.applePayWebhookToken) {
-    if (!req.user) {
-      req.user = storage.getUserById('usr_kevin') || { id: 'usr_kevin', email: 'k25daniel@gmail.com' };
+  if (token) {
+    const user = storage.getUserByWebhookToken(token);
+    if (user) {
+      req.user = user;
+      return next();
     }
-    return next();
+    return res.status(401).json({ error: 'Token de acceso no válido o revocado. Consulta tu enlace personal en la aplicación.' });
   }
+
   if (req.user) {
     return next();
   }
-  return res.status(401).json({ error: 'Token de acceso no válido o no provisto. Usa tu token personal de Atajos.' });
+
+  return res.status(401).json({ error: 'Token de acceso no provisto. Usa tu token personal de Atajos.' });
 };
 
 // 1. Obtener sugerencia inteligente en tiempo real basada en Comercio y Tarjeta
 app.get('/api/shortcuts/suggest', authenticateShortcutOrWebhook, (req, res) => {
   try {
     const { merchant, card } = req.query;
-    const userId = req.user?.id || 'usr_kevin';
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'No autorizado' });
     const suggestion = storage.getExpenseSuggestion({ merchant, card, userId });
     res.json({
       success: true,
@@ -1127,7 +1131,8 @@ const handleShortcutExpense = (req, res) => {
     const autoClassify = b.autoClassify !== undefined ? Boolean(b.autoClassify) : (b.auto_classify !== undefined ? Boolean(b.auto_classify) : true);
     const createRule = Boolean(b.createRule || b.create_rule || (rawCategory && rawMerchant));
     const merchant = String(rawMerchant).trim();
-    const userId = req.user?.id || 'usr_kevin';
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'No autorizado' });
 
     let budgetId = null;
     let categoryId = null;
@@ -1451,10 +1456,32 @@ app.delete('/api/rules/:id', requireAuth, (req, res) => {
 // Ajustes del sistema (PROTEGIDO)
 app.get('/api/settings', requireAuth, (req, res) => {
   const settings = storage.getSettings();
+  const userToken = storage.getUserWebhookToken(req.user.id);
+  const host = req.headers.host || 'presupuestos.pasmed-ia.com';
+  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
   res.json({
     ...settings,
-    applePayWebhookUrl: `https://${req.headers.host || 'presupuestos.pasmed-ia.com'}/api/webhook/apple-pay?token=${settings.applePayWebhookToken}`
+    applePayWebhookToken: userToken,
+    applePayWebhookUrl: `${protocol}://${host}/api/webhook/apple-pay?token=${userToken}`,
+    shortcutsListUrl: `${protocol}://${host}/api/shortcuts/list?token=${userToken}`
   });
+});
+
+// Regenerar token personal de webhook/atajos
+app.post('/api/settings/regenerate-token', requireAuth, (req, res) => {
+  try {
+    const newToken = storage.rotateUserWebhookToken(req.user.id);
+    const host = req.headers.host || 'presupuestos.pasmed-ia.com';
+    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    res.json({
+      success: true,
+      applePayWebhookToken: newToken,
+      applePayWebhookUrl: `${protocol}://${host}/api/webhook/apple-pay?token=${newToken}`,
+      shortcutsListUrl: `${protocol}://${host}/api/shortcuts/list?token=${newToken}`
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Servir frontend compilado en producción

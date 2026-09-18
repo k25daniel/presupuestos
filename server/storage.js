@@ -1165,6 +1165,61 @@ export const storage = {
     return user;
   },
 
+  getUserWebhookToken(userId) {
+    if (!userId) return null;
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    if (!user.webhookToken && !user.applePayWebhookToken) {
+      const settings = this.getSettings();
+      if (userId === 'usr_kevin' && settings.applePayWebhookToken) {
+        user.webhookToken = settings.applePayWebhookToken;
+      } else {
+        user.webhookToken = 'whk_' + Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 6);
+      }
+      user.applePayWebhookToken = user.webhookToken;
+      this.saveUser(user);
+    }
+    return user.webhookToken || user.applePayWebhookToken;
+  },
+
+  rotateUserWebhookToken(userId) {
+    if (!userId) return null;
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    const newToken = 'whk_' + Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 6);
+    user.webhookToken = newToken;
+    user.applePayWebhookToken = newToken;
+    this.saveUser(user);
+    return newToken;
+  },
+
+  getUserByWebhookToken(token) {
+    if (!token) return null;
+    const cleanToken = token.trim();
+    const users = this.getUsers();
+    
+    // 1. Buscar si coincide con el token personal de algún usuario
+    const foundUser = users.find(u => 
+      (u.webhookToken && u.webhookToken === cleanToken) || 
+      (u.applePayWebhookToken && u.applePayWebhookToken === cleanToken)
+    );
+    if (foundUser) return foundUser;
+
+    // 2. Si coincide con el token de settings de compatibilidad para usr_kevin
+    const settings = this.getSettings();
+    if (settings.applePayWebhookToken && settings.applePayWebhookToken === cleanToken) {
+      const kevin = this.getUserById('usr_kevin');
+      if (kevin) {
+        kevin.webhookToken = cleanToken;
+        kevin.applePayWebhookToken = cleanToken;
+        this.saveUser(kevin);
+        return kevin;
+      }
+    }
+
+    return null;
+  },
+
   getActiveSessionUserId() {
     const settings = this.getSettings();
     return settings.activeUserId || 'usr_kevin';
