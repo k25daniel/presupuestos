@@ -51,8 +51,8 @@ app.use(cors({
 
 // Middleware especial para interceptar y arreglar JSON malformado de Atajos de iOS 
 // ANTES de que express.json lo rechace con 400 Bad Request
-app.use(['/api/webhook/apple-pay', '/api/shortcuts/expense'], express.text({ type: '*/*', limit: '2mb' }));
-app.use(['/api/webhook/apple-pay', '/api/shortcuts/expense'], (req, res, next) => {
+app.use(['/api/webhook', '/api/shortcuts'], express.text({ type: '*/*', limit: '2mb' }));
+app.use(['/api/webhook', '/api/shortcuts'], (req, res, next) => {
   if (req.method === 'POST' && typeof req.body === 'string') {
     const raw = req.body;
     try {
