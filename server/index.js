@@ -73,12 +73,14 @@ app.use(['/api/webhook', '/api/shortcuts'], (req, res, next) => {
         const merMatch = raw.match(/["']?(?:merchant|comercio|vendor|name)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
         const cardMatch = raw.match(/["']?(?:card|tarjeta)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
         const catMatch = raw.match(/["']?(?:category|categoria)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
+        const tokenMatch = raw.match(/["']?token["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
 
         req.body = {
           amount: amtMatch ? amtMatch[1] : undefined,
           merchant: merMatch ? merMatch[1].trim() : 'Apple Pay',
           card: cardMatch ? cardMatch[1].trim() : 'Apple Pay',
-          category: catMatch ? catMatch[1].trim() : undefined
+          category: catMatch ? catMatch[1].trim() : undefined,
+          token: tokenMatch ? tokenMatch[1].trim() : undefined
         };
       }
     }
