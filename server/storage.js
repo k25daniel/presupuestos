@@ -1203,7 +1203,7 @@ export const storage = {
 
   getUserByWebhookToken(token) {
     if (!token) return null;
-    const cleanToken = token.trim();
+    const cleanToken = token.toString().trim().replace(/^['"]|['"]$/g, '');
     const users = this.getUsers();
     
     // Buscar usuario cuyo token activo coincida exactamente

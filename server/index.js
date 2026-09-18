@@ -50,6 +50,8 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.text({ type: ['text/*', 'application/json'], limit: '2mb' }));
 
 // 3. Rate Limiters Defensivos contra Ataques de Fuerza Bruta (OWASP API4:2023)
 const loginLimiter = createRateLimiter({
@@ -896,9 +898,10 @@ app.post('/api/vouchers/demo-seed', requireAuth, (req, res) => {
 // ---------------- WEBHOOK APPLE PAY & ATAJOS DE APPLE (IOS SHORTCUTS) ----------------
 // Middleware de autenticación flexible: identifica al usuario por su token personal único o sesión Bearer
 const authenticateShortcutOrWebhook = (req, res, next) => {
-  const token = req.query.token || req.headers['x-webhook-token'];
+  let token = req.query.token || req.headers['x-webhook-token'] || req.body?.token;
   if (token) {
-    const user = storage.getUserByWebhookToken(token);
+    const cleanToken = token.toString().trim().replace(/^['"]|['"]$/g, '');
+    const user = storage.getUserByWebhookToken(cleanToken);
     if (user) {
       req.user = user;
       return next();
@@ -963,7 +966,7 @@ app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
 
 // 2B. Endpoint optimizado para la acción "Elegir de la lista" de Atajos de iOS
 // Devuelve un arreglo plano listo para seleccionar con un toque: ["Categoría > Subcategoría", ...]
-app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
+const handleShortcutsList = (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ error: 'No autorizado' });
@@ -971,8 +974,9 @@ app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
     const budgets = storage.getBudgetsByMonth(null, userId);
 
     let targetBudgets = [];
-    if (req.query.budgetId || req.query.budget) {
-      const bgt = budgets.find(b => b.id === req.query.budgetId || b.name.toLowerCase() === (req.query.budget || '').toLowerCase());
+    const bgtParam = req.query.budgetId || req.query.budget || req.body?.budgetId || req.body?.budget;
+    if (bgtParam) {
+      const bgt = budgets.find(b => b.id === bgtParam || b.name.toLowerCase() === (bgtParam || '').toLowerCase());
       if (bgt) targetBudgets = [bgt];
     }
     if (targetBudgets.length === 0) {
@@ -1006,7 +1010,7 @@ app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
       list.push("Sin categorías disponibles");
     }
 
-    if (req.query.format === 'text') {
+    if (req.query.format === 'text' || req.body?.format === 'text') {
       res.type('text/plain').send(list.join('\n'));
     } else {
       res.json(list);
@@ -1014,10 +1018,13 @@ app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+};
+
+app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, handleShortcutsList);
+app.post('/api/shortcuts/list', authenticateShortcutOrWebhook, handleShortcutsList);
 
 // 2C. Lista simple de solo Categorías
-app.get('/api/shortcuts/categories', authenticateShortcutOrWebhook, (req, res) => {
+const handleShortcutsCategories = (req, res) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ error: 'No autorizado' });
@@ -1033,21 +1040,46 @@ app.get('/api/shortcuts/categories', authenticateShortcutOrWebhook, (req, res) =
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+};
+
+app.get('/api/shortcuts/categories', authenticateShortcutOrWebhook, handleShortcutsCategories);
+app.post('/api/shortcuts/categories', authenticateShortcutOrWebhook, handleShortcutsCategories);
 
 // 3. Registrar gasto desde Atajos de Apple / Webhook (Soporte Bilingüe: Español e Inglés)
 const handleShortcutExpense = (req, res) => {
   try {
-    const b = req.body || {};
+    let b = req.body || {};
+    if (typeof b === 'string') {
+      try {
+        b = JSON.parse(b);
+      } catch (e) {
+        try {
+          const params = new URLSearchParams(b);
+          const parsed = Object.fromEntries(params);
+          if (Object.keys(parsed).length > 0) b = parsed;
+        } catch (e2) {}
+      }
+    }
+    // Compatibilidad total: fusionar parámetros de URL (query) y cuerpo (body)
+    b = { ...req.query, ...(typeof b === 'object' && b !== null ? b : {}) };
 
     // 1. Extracción de Monto bilingüe
     const rawAmount = b.amount ?? b.Amount ?? b.monto ?? b.Monto ?? b.price ?? b.Price ?? b.total ?? b.Total ?? b.importe ?? b.Importe ?? b.cost ?? b.Cost;
     
-    // 2. Extracción de Comercio bilingüe
-    const rawMerchant = b.merchant || b.Merchant || b.comercio || b.Comercio || b.vendor || b.Vendor || b.store || b.Store || b.payee || b.Payee || b.business || b.Business || b.name || b.Name;
+    // Si no se proporcionó monto (o se ejecutó manualmente el atajo con ▶️ para probarlo):
+    if (rawAmount === undefined || rawAmount === null || rawAmount === '') {
+      return res.json({
+        success: true,
+        test: true,
+        message: '✓ Conexión con tu cuenta exitosa. Cuando hagas un pago real con Apple Pay, el monto y comercio se registrarán automáticamente.',
+        user: { id: req.user?.id, email: req.user?.email }
+      });
+    }
 
-    if (rawAmount === undefined || rawAmount === null || rawAmount === '' || !rawMerchant) {
-      return res.status(400).json({ error: 'Monto y comercio son requeridos para registrar el gasto (Amount and merchant are required)' });
+    // 2. Extracción de Comercio bilingüe (con valor por defecto para no rechazar pagos reales)
+    let rawMerchant = b.merchant || b.Merchant || b.comercio || b.Comercio || b.vendor || b.Vendor || b.store || b.Store || b.payee || b.Payee || b.business || b.Business || b.name || b.Name;
+    if (!rawMerchant || typeof rawMerchant !== 'string' || !rawMerchant.trim()) {
+      rawMerchant = 'Apple Pay';
     }
 
     // Parseo inteligente de montos en formatos inglés o español
@@ -1329,7 +1361,9 @@ const handleShortcutExpense = (req, res) => {
 };
 
 app.post('/api/shortcuts/expense', authenticateShortcutOrWebhook, handleShortcutExpense);
+app.get('/api/shortcuts/expense', authenticateShortcutOrWebhook, handleShortcutExpense);
 app.post('/api/webhook/apple-pay', authenticateShortcutOrWebhook, handleShortcutExpense);
+app.get('/api/webhook/apple-pay', authenticateShortcutOrWebhook, handleShortcutExpense);
 
 // ---------------- CONFIGURACIÓN IMAP ESTÁNDAR (PROTEGIDO) ----------------
 
