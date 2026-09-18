@@ -70,10 +70,19 @@ export function ConnectSourcesModal({
     if (!window.confirm('¿Deseas generar un nuevo token privado? Si lo haces, deberás actualizar la URL en los Atajos de tu celular.')) return;
     setIsRegenerating(true);
     try {
-      const res = await fetch('/api/settings/regenerate-token', { method: 'POST' });
+      const token = localStorage.getItem('budget_app_token') || '';
+      const userRaw = localStorage.getItem('budget_app_user');
+      const userId = userRaw ? (JSON.parse(userRaw)?.id || '') : '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (userId) headers['x-user-id'] = userId;
+
+      const res = await fetch('/api/settings/regenerate-token', { method: 'POST', headers });
       const data = await res.json();
       if (data.applePayWebhookToken) {
         setCurrentToken(data.applePayWebhookToken);
+      } else if (data.error) {
+        alert('Error: ' + data.error);
       }
     } catch (e) {
       alert('Error regenerando token: ' + e.message);
