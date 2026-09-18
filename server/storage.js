@@ -256,9 +256,13 @@ export const storage = {
   getActiveBudgetId(userId) {
     if (!userId) return null;
     const user = this.getUserById(userId);
-    if (user && user.activeBudgetId) return user.activeBudgetId;
-    const settings = this.getSettings();
-    return settings.activeBudgetId || 'bgt_hogar_actual';
+    if (user && user.activeBudgetId) {
+      if (this.canAccessBudget(user.activeBudgetId, userId, false)) {
+        return user.activeBudgetId;
+      }
+    }
+    const accessibleBudgets = this.getBudgetsByMonth(null, userId);
+    return accessibleBudgets.length > 0 ? accessibleBudgets[0].id : null;
   },
 
   setActiveBudgetId(userId, budgetId) {
@@ -362,21 +366,27 @@ export const storage = {
   },
 
   canAccessBudget(budgetOrId, userId, requireOwner = false) {
-    if (!userId) return true;
+    if (!userId) return false;
     const budget = typeof budgetOrId === 'string' ? this.getRawBudgetById(budgetOrId) : budgetOrId;
     if (!budget) return false;
 
-    const isOwner = (budget.userId || 'usr_kevin') === userId;
+    // 1. Propietario del presupuesto (debe coincidir el userId exactamente)
+    const isOwner = Boolean(budget.userId && budget.userId === userId);
     if (isOwner) return true;
+    if (requireOwner) return false;
+
+    // 2. Presupuesto compartido explícitamente con el usuario (por correo o por userId)
     const user = this.getUserById(userId);
-    if (user?.role === 'admin') return true;
     const userEmail = user?.email?.toLowerCase().trim();
-    if (!userEmail) return false;
 
     if (Array.isArray(budget.sharedWith)) {
       return budget.sharedWith.some(item => {
+        if (!item) return false;
         const email = (typeof item === 'string' ? item : item.email)?.toLowerCase().trim();
-        return email === userEmail;
+        const sharedUserId = typeof item === 'object' ? item.userId : null;
+        if (userEmail && email && email === userEmail) return true;
+        if (sharedUserId && sharedUserId === userId) return true;
+        return false;
       });
     }
 
@@ -420,13 +430,13 @@ export const storage = {
       if (!cat.subcategories && cat.items) cat.subcategories = cat.items;
     });
 
-    const targetUserId = userId || 'usr_kevin';
-    const userBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === targetUserId);
+    const targetUserId = userId;
+    const userBudgets = budgets.filter(b => b.userId === targetUserId);
     const shouldBeMain = Boolean(isMain || userBudgets.length === 0);
 
     if (shouldBeMain) {
       budgets.forEach(b => {
-        if ((b.userId || 'usr_kevin') === targetUserId) {
+        if (b.userId === targetUserId) {
           b.isMain = false;
         }
       });
@@ -468,11 +478,11 @@ export const storage = {
       throw new Error('Presupuesto no encontrado.');
     }
 
-    if (userId && (budget.userId || 'usr_kevin') !== userId) {
+    if (userId && budget.userId !== userId) {
       throw new Error('Solo el creador del presupuesto puede compartirlo.');
     }
 
-    const ownerUser = this.getUserById(budget.userId || 'usr_kevin');
+    const ownerUser = this.getUserById(budget.userId);
     if (ownerUser?.email?.toLowerCase().trim() === email) {
       throw new Error('No puedes compartir el presupuesto contigo mismo.');
     }
@@ -509,7 +519,7 @@ export const storage = {
 
     const currentUser = this.getUserById(userId);
     const currentUserEmail = currentUser?.email?.toLowerCase().trim();
-    const isOwner = (budget.userId || 'usr_kevin') === userId;
+    const isOwner = Boolean(budget.userId && budget.userId === userId);
     const isSelfLeaving = currentUserEmail === email;
 
     if (!isOwner && !isSelfLeaving) {
@@ -541,9 +551,9 @@ export const storage = {
       if (updates.isMain !== undefined) {
         const isMain = Boolean(updates.isMain);
         if (isMain) {
-          const ownerId = budget.userId || 'usr_kevin';
+          const ownerId = budget.userId;
           budgets.forEach(b => {
-            if ((b.userId || 'usr_kevin') === ownerId) {
+            if (b.userId === ownerId) {
               b.isMain = false;
             }
           });
@@ -562,13 +572,13 @@ export const storage = {
     let budgets = this.getAllBudgets();
     const target = budgets.find(b => b.id === budgetId);
     if (!target) return false;
-    if (userId && (target.userId || 'usr_kevin') !== userId) {
+    if (userId && target.userId !== userId) {
       throw new Error('Solo el creador del presupuesto tiene permiso para eliminarlo.');
     }
     budgets = budgets.filter(b => b.id !== budgetId);
     this.saveBudgets(budgets);
     firestoreSync.deleteBudget(budgetId);
-    const remainingUserBudgets = budgets.filter(b => (b.userId || 'usr_kevin') === (userId || target.userId));
+    const remainingUserBudgets = budgets.filter(b => b.userId === (userId || target.userId));
     if (remainingUserBudgets.length > 0 && userId) {
       this.setActiveBudgetId(userId, remainingUserBudgets[0].id);
     } else if (userId) {
@@ -827,11 +837,11 @@ export const storage = {
     if (!target) return false;
 
     // Permitir borrar si es el autor del gasto O si es el propietario del presupuesto
-    const isAuthor = (target.userId || 'usr_kevin') === userId;
+    const isAuthor = Boolean(target.userId && target.userId === userId);
     let isBudgetOwner = false;
     if (target.budgetId) {
       const budget = this.getRawBudgetById(target.budgetId);
-      if (budget && (budget.userId || 'usr_kevin') === userId) {
+      if (budget && budget.userId === userId) {
         isBudgetOwner = true;
       }
     }
@@ -853,11 +863,11 @@ export const storage = {
       throw new Error('Gasto no encontrado.');
     }
 
-    const isAuthor = (target.userId || 'usr_kevin') === userId;
+    const isAuthor = Boolean(target.userId && target.userId === userId);
     let isBudgetOwner = false;
     if (target.budgetId) {
       const budget = this.getRawBudgetById(target.budgetId);
-      if (budget && (budget.userId || 'usr_kevin') === userId) {
+      if (budget && budget.userId === userId) {
         isBudgetOwner = true;
       }
     }

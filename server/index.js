@@ -498,10 +498,10 @@ function computeEnrichedBudget(budget, userId) {
     });
   });
 
-  const isOwner = (budget.userId || 'usr_kevin') === userId;
+  const isOwner = Boolean(budget.userId && budget.userId === userId);
   const sharedWithList = Array.isArray(budget.sharedWith) ? budget.sharedWith : [];
   const isShared = sharedWithList.length > 0 || !isOwner;
-  const ownerUser = storage.getUserById(budget.userId || 'usr_kevin');
+  const ownerUser = budget.userId ? storage.getUserById(budget.userId) : null;
 
   return {
     ...budget,
@@ -705,7 +705,7 @@ app.post('/api/budgets/:id/income', requireAuth, (req, res) => {
 app.get('/api/vouchers', requireAuth, (req, res) => {
   try {
     const { status, budgetId, month } = req.query;
-    let vouchers = storage.getVouchers().filter(v => (v.userId || 'usr_kevin') === req.user.id);
+    let vouchers = storage.getVouchers().filter(v => v.userId === req.user.id || (v.budgetId && storage.canAccessBudget(v.budgetId, req.user.id)));
     if (status && status !== 'all') {
       vouchers = vouchers.filter(v => v.status === status);
     }
@@ -929,12 +929,10 @@ app.get('/api/shortcuts/suggest', authenticateShortcutOrWebhook, (req, res) => {
 // 2. Consultar opciones de Presupuestos y Categorías para Atajos de Apple
 app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
   try {
-    const userId = req.user?.id || 'usr_kevin';
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'No autorizado' });
     const activeBudgetId = storage.getActiveBudgetId(userId);
-    let budgets = storage.getBudgetsByMonth(null, userId);
-    if (!budgets || budgets.length === 0) {
-      budgets = storage.getAllBudgets();
-    }
+    const budgets = storage.getBudgetsByMonth(null, userId);
 
     const options = budgets.map(b => ({
       id: b.id,
@@ -963,12 +961,10 @@ app.get('/api/shortcuts/options', authenticateShortcutOrWebhook, (req, res) => {
 // Devuelve un arreglo plano listo para seleccionar con un toque: ["Categoría > Subcategoría", ...]
 app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
   try {
-    const userId = req.user?.id || 'usr_kevin';
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'No autorizado' });
     const activeBudgetId = storage.getActiveBudgetId(userId);
-    let budgets = storage.getBudgetsByMonth(null, userId);
-    if (!budgets || budgets.length === 0) {
-      budgets = storage.getAllBudgets();
-    }
+    const budgets = storage.getBudgetsByMonth(null, userId);
 
     let targetBudgets = [];
     if (req.query.budgetId || req.query.budget) {
@@ -1003,7 +999,7 @@ app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
     }
 
     if (list.length === 0) {
-      list.push("General");
+      list.push("Sin categorías disponibles");
     }
 
     if (req.query.format === 'text') {
@@ -1019,19 +1015,17 @@ app.get('/api/shortcuts/list', authenticateShortcutOrWebhook, (req, res) => {
 // 2C. Lista simple de solo Categorías
 app.get('/api/shortcuts/categories', authenticateShortcutOrWebhook, (req, res) => {
   try {
-    const userId = req.user?.id || 'usr_kevin';
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ error: 'No autorizado' });
     const activeBudgetId = storage.getActiveBudgetId(userId);
-    let budgets = storage.getBudgetsByMonth(null, userId);
-    if (!budgets || budgets.length === 0) {
-      budgets = storage.getAllBudgets();
-    }
+    const budgets = storage.getBudgetsByMonth(null, userId);
 
     const targetBudget = budgets.find(b => b.id === activeBudgetId && b.categories?.length > 0) 
       || budgets.find(b => b.categories?.length > 0) 
       || budgets[0];
 
     const categories = (targetBudget?.categories || []).map(c => c.name);
-    res.json(categories.length > 0 ? categories : ["General"]);
+    res.json(categories.length > 0 ? categories : []);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1144,10 +1138,7 @@ const handleShortcutExpense = (req, res) => {
     const normalizeText = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
     // Resolver presupuesto accesible
-    let userBudgets = storage.getBudgetsByMonth(null, userId);
-    if (!userBudgets || userBudgets.length === 0) {
-      userBudgets = storage.getAllBudgets();
-    }
+    const userBudgets = storage.getBudgetsByMonth(null, userId);
     let targetBudget = null;
 
     const budgetQuery = rawBudget || parsedBudgetName;
@@ -1155,13 +1146,12 @@ const handleShortcutExpense = (req, res) => {
       targetBudget = userBudgets.find(bg => bg.id === budgetQuery || normalizeText(bg.name) === normalizeText(budgetQuery));
     }
 
-    // Si nos dieron categoría o subcategoría, buscar en qué presupuesto existe
+    // Si nos dieron categoría o subcategoría, buscar ÚNICAMENTE en los presupuestos del usuario
     if (!targetBudget && (rawCategory || rawSubcategory)) {
       const normCat = rawCategory ? normalizeText(rawCategory) : '';
       const normSub = rawSubcategory ? normalizeText(rawSubcategory) : '';
-      const searchPool = [...userBudgets, ...storage.getAllBudgets().filter(b => !userBudgets.some(ub => ub.id === b.id))];
 
-      for (const bgt of searchPool) {
+      for (const bgt of userBudgets) {
         for (const cat of (bgt.categories || [])) {
           const catMatches = normCat && (cat.id === rawCategory || normalizeText(cat.name) === normCat || normalizeText(cat.name).includes(normCat) || normCat.includes(normalizeText(cat.name)));
           const items = cat.items || cat.subcategories || [];
