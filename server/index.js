@@ -1023,16 +1023,115 @@ const handleShortcutExpense = (req, res) => {
     // 6. Notas / Detalles bilingüe
     const notes = b.notes || b.Notes || b.notas || b.Notas || b.description || b.Description || b.detalle || b.Detalle || '';
 
-    // 7. Destinos manuales opcionales
-    const budgetId = b.budgetId || b.budget_id || b.presupuestoId;
-    const categoryId = b.categoryId || b.category_id || b.categoriaId;
-    const targetItemId = b.itemId || b.item_id || b.subcategoryId || b.subcategory_id || b.subcategoriaId || null;
+    // 7. Destinos manuales opcionales (Acepta IDs o nombres legibles en español/inglés)
+    const rawBudget = b.budgetId || b.budget_id || b.presupuestoId || b.budget || b.presupuesto;
+    const rawCategory = b.categoryId || b.category_id || b.categoriaId || b.category || b.categoria || b.categoryName || b.categoriaNombre;
+    const rawSubcategory = b.itemId || b.item_id || b.subcategoryId || b.subcategory_id || b.subcategoriaId || b.subcategory || b.subcategoria || b.item || b.partida || b.subcategoryName || b.subcategoriaNombre;
     const autoClassify = b.autoClassify !== undefined ? Boolean(b.autoClassify) : (b.auto_classify !== undefined ? Boolean(b.auto_classify) : true);
-    const createRule = Boolean(b.createRule || b.create_rule);
+    const createRule = Boolean(b.createRule || b.create_rule || (rawCategory && rawMerchant));
     const merchant = String(rawMerchant).trim();
     const userId = req.user?.id || 'usr_kevin';
 
-    // Caso A: El usuario o el atajo seleccionó explícitamente presupuesto y categoría
+    let budgetId = null;
+    let categoryId = null;
+    let targetItemId = null;
+    let resolvedCategoryName = '';
+    let resolvedItemName = '';
+
+    const normalizeText = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    // Resolver presupuesto accesible
+    let userBudgets = storage.getBudgetsByMonth(null, userId);
+    if (!userBudgets || userBudgets.length === 0) {
+      userBudgets = storage.getAllBudgets();
+    }
+    let targetBudget = null;
+
+    if (rawBudget) {
+      targetBudget = userBudgets.find(bg => bg.id === rawBudget || normalizeText(bg.name) === normalizeText(rawBudget));
+    }
+
+    // Si nos dieron categoría o subcategoría, buscar en qué presupuesto existe
+    if (!targetBudget && (rawCategory || rawSubcategory)) {
+      const normCat = rawCategory ? normalizeText(rawCategory) : '';
+      const normSub = rawSubcategory ? normalizeText(rawSubcategory) : '';
+      const searchPool = [...userBudgets, ...storage.getAllBudgets().filter(b => !userBudgets.some(ub => ub.id === b.id))];
+
+      for (const bgt of searchPool) {
+        for (const cat of (bgt.categories || [])) {
+          const catMatches = normCat && (cat.id === rawCategory || normalizeText(cat.name) === normCat || normalizeText(cat.name).includes(normCat) || normCat.includes(normalizeText(cat.name)));
+          const items = cat.items || cat.subcategories || [];
+          const itemMatches = normSub && items.some(it => it.id === rawSubcategory || normalizeText(it.name) === normSub || normalizeText(it.name).includes(normSub) || normSub.includes(normalizeText(it.name)));
+          
+          if (catMatches || itemMatches) {
+            targetBudget = bgt;
+            break;
+          }
+        }
+        if (targetBudget) break;
+      }
+    }
+
+    if (!targetBudget) {
+      const activeId = storage.getActiveBudgetId(userId);
+      targetBudget = userBudgets.find(bg => bg.id === activeId) || userBudgets[0] || null;
+    }
+
+    if (targetBudget) {
+      budgetId = targetBudget.id;
+
+      // Si se proporcionó solo subcategoría/partida sin categoría padre, buscar a qué categoría pertenece
+      if (rawSubcategory && !rawCategory) {
+        for (const cat of (targetBudget.categories || [])) {
+          const items = cat.items || cat.subcategories || [];
+          const found = items.find(it => 
+            it.id === rawSubcategory || 
+            normalizeText(it.name) === normalizeText(rawSubcategory) || 
+            normalizeText(it.name).includes(normalizeText(rawSubcategory))
+          );
+          if (found) {
+            categoryId = cat.id;
+            resolvedCategoryName = cat.name;
+            targetItemId = found.id;
+            resolvedItemName = found.name;
+            break;
+          }
+        }
+      }
+
+      // Si se proporcionó categoría (por ID o por Nombre)
+      if (rawCategory) {
+        const normCat = normalizeText(rawCategory);
+        const matchedCat = (targetBudget.categories || []).find(c => 
+          c.id === rawCategory || 
+          normalizeText(c.name) === normCat || 
+          normalizeText(c.name).includes(normCat) || 
+          normCat.includes(normalizeText(c.name))
+        );
+
+        if (matchedCat) {
+          categoryId = matchedCat.id;
+          resolvedCategoryName = matchedCat.name;
+
+          if (rawSubcategory) {
+            const items = matchedCat.items || matchedCat.subcategories || [];
+            const normSub = normalizeText(rawSubcategory);
+            const foundItem = items.find(it => 
+              it.id === rawSubcategory || 
+              normalizeText(it.name) === normSub || 
+              normalizeText(it.name).includes(normSub) || 
+              normSub.includes(normalizeText(it.name))
+            );
+            if (foundItem) {
+              targetItemId = foundItem.id;
+              resolvedItemName = foundItem.name;
+            }
+          }
+        }
+      }
+    }
+
+    // Caso A: El usuario o el atajo seleccionó presupuesto y categoría (o se resolvieron por nombre)
     if (budgetId && categoryId) {
       const voucher = storage.addVoucher({
         amount: parsedAmt,
@@ -1042,7 +1141,7 @@ const handleShortcutExpense = (req, res) => {
         source: 'apple_pay',
         date: date ? new Date(date).toISOString() : new Date().toISOString(),
         rawSubject: 'Atajo de Apple: Gasto Directo',
-        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. ${notes}`,
+        rawSnippet: `Pago registrado vía Atajo de Apple en ${merchant}: ${curr} ${parsedAmt}. Asignado a: ${resolvedCategoryName}${resolvedItemName ? ' > ' + resolvedItemName : ''}. ${notes}`,
         status: 'classified',
         budgetId,
         categoryId,
@@ -1057,7 +1156,7 @@ const handleShortcutExpense = (req, res) => {
           budgetId,
           budgetName: bgt?.name || 'Presupuesto',
           categoryId,
-          categoryName: cat?.name || 'Categoría',
+          categoryName: cat?.name || resolvedCategoryName || 'Categoría',
           itemId: targetItemId
         });
       }
@@ -1065,7 +1164,7 @@ const handleShortcutExpense = (req, res) => {
       return res.json({
         success: true,
         classified: true,
-        message: '✓ Gasto registrado y asignado exitosamente',
+        message: `✓ Gasto registrado y asignado a "${resolvedCategoryName}${resolvedItemName ? ' > ' + resolvedItemName : ''}"`,
         expense: voucher
       });
     }

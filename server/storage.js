@@ -368,9 +368,8 @@ export const storage = {
 
     const isOwner = (budget.userId || 'usr_kevin') === userId;
     if (isOwner) return true;
-    if (requireOwner) return false;
-
     const user = this.getUserById(userId);
+    if (user?.role === 'admin') return true;
     const userEmail = user?.email?.toLowerCase().trim();
     if (!userEmail) return false;
 
