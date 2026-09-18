@@ -324,20 +324,25 @@ export function ConnectSourcesModal({
                       <li>Crea una <strong>Automatización</strong> con el disparador <strong>Transacción (Transaction)</strong>.</li>
                       <li>Acción 1: <strong>"Obtener contenido de URL"</strong> (Método <strong>GET</strong>) pegando el <strong>Enlace 1</strong>.</li>
                       <li>Acción 2: <strong>"Elegir de la lista"</strong> (Choose from List), seleccionando el resultado anterior.</li>
-                      <li>Acción 3: <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) pegando el <strong>Enlace 2</strong> con el cuerpo JSON:</li>
+                      <li>Acción 3: <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) pegando el <strong>Enlace 2</strong>, en <em>Solicitar cuerpo</em> elige <strong>JSON</strong> y agrega estos campos con <em>"+ Agregar nuevo campo"</em>:</li>
                     </ol>
-                    <code style={{ 
-                      display: 'block', 
+                    <div style={{ 
                       background: 'rgba(15, 23, 42, 0.8)', 
-                      padding: '8px 10px', 
+                      padding: '8px 12px', 
                       borderRadius: '6px', 
                       margin: '6px 0', 
                       fontFamily: 'JetBrains Mono, monospace', 
                       fontSize: '0.73rem', 
-                      color: '#a5b4fc' 
+                      color: '#a5b4fc',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '3px'
                     }}>
-                      {`{"amount": Amount, "merchant": Merchant, "card": Card, "category": Elegir de la lista}`}
-                    </code>
+                      <div>• <strong>amount</strong> : Importe (o Amount)</div>
+                      <div>• <strong>merchant</strong> : Comercio (o Merchant)</div>
+                      <div>• <strong>card</strong> : Tarjeta (o Card)</div>
+                      <div>• <strong>category</strong> : Elegir de la lista</div>
+                    </div>
                   </div>
 
                   <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.07)', paddingTop: '8px', marginTop: '8px' }}>
@@ -345,20 +350,25 @@ export function ConnectSourcesModal({
                       Opción B: 100% automático en segundo plano (sin tocar la pantalla)
                     </div>
                     <p style={{ margin: 0, fontSize: '0.76rem' }}>
-                      Solo agrega la acción <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) con el <strong>Enlace 2</strong> y activa <em>"Ejecutar inmediatamente" (Run Immediately)</em>:
+                      Solo agrega la acción <strong>"Obtener contenido de URL"</strong> (Método <strong>POST</strong>) con el <strong>Enlace 2</strong>, <em>Solicitar cuerpo: JSON</em> y agrega estos campos:
                     </p>
-                    <code style={{ 
-                      display: 'block', 
+                    <div style={{ 
                       background: 'rgba(15, 23, 42, 0.8)', 
-                      padding: '6px 10px', 
+                      padding: '8px 12px', 
                       borderRadius: '6px', 
                       margin: '6px 0', 
                       fontFamily: 'JetBrains Mono, monospace', 
                       fontSize: '0.73rem', 
-                      color: '#34d399' 
+                      color: '#34d399',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '3px'
                     }}>
-                      {`{"amount": Amount, "merchant": Merchant, "card": Card, "autoClassify": true}`}
-                    </code>
+                      <div>• <strong>amount</strong> : Importe (o Amount)</div>
+                      <div>• <strong>merchant</strong> : Comercio (o Merchant)</div>
+                      <div>• <strong>card</strong> : Tarjeta (o Card)</div>
+                      <div>• <strong>autoClassify</strong> : Verdadero (o true)</div>
+                    </div>
                   </div>
 
                   <div style={{ fontSize: '0.72rem', color: '#93c5fd', marginTop: '6px' }}>

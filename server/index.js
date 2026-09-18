@@ -49,9 +49,49 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ 
+  limit: '2mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf ? buf.toString() : '';
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(express.text({ type: ['text/*', 'application/json'], limit: '2mb' }));
+
+// Middleware de rescate contra errores de sintaxis JSON en Atajos de iOS (evita 400 Bad Request)
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400) {
+    const raw = req.rawBody || err.body || '';
+    if (req.path.startsWith('/api/webhook') || req.path.startsWith('/api/shortcuts')) {
+      console.warn('⚠️ Sintaxis JSON inválida recibida en Atajos de Apple. Reparando automáticamente...');
+      try {
+        let fixed = raw.replace(/:\s*([a-zA-Z0-9_\- >/áéíóúÁÉÍÓÚñÑ]+)([,}\n\r])/g, (match, val, ending) => {
+          val = val.trim();
+          if (val === 'true' || val === 'false' || val === 'null' || (!isNaN(val) && !val.includes('>'))) {
+            return match;
+          }
+          return `: "${val}"${ending}`;
+        });
+        req.body = JSON.parse(fixed);
+        return next();
+      } catch (e1) {
+        const amtMatch = raw.match(/["']?(?:amount|monto|price|total)["']?\s*[:=]\s*["']?([0-9.,]+)["']?/i);
+        const merMatch = raw.match(/["']?(?:merchant|comercio|vendor|name)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
+        const cardMatch = raw.match(/["']?(?:card|tarjeta)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
+        const catMatch = raw.match(/["']?(?:category|categoria)["']?\s*[:=]\s*["']?([^"',}\n\r]+)["']?/i);
+
+        req.body = {
+          amount: amtMatch ? amtMatch[1] : undefined,
+          merchant: merMatch ? merMatch[1].trim() : 'Apple Pay',
+          card: cardMatch ? cardMatch[1].trim() : 'Apple Pay',
+          category: catMatch ? catMatch[1].trim() : undefined
+        };
+        return next();
+      }
+    }
+  }
+  next(err);
+});
 
 // 3. Rate Limiters Defensivos contra Ataques de Fuerza Bruta (OWASP API4:2023)
 const loginLimiter = createRateLimiter({
