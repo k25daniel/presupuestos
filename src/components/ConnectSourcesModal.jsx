@@ -90,7 +90,7 @@ export function ConnectSourcesModal({
     <div className="modal-overlay" onClick={onClose}>
       <div 
         className="modal-content" 
-        style={{ maxWidth: '680px', maxHeight: '90vh' }} 
+        style={{ maxWidth: '680px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }} 
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabecera */}
@@ -121,7 +121,7 @@ export function ConnectSourcesModal({
           <button className="delete-btn" onClick={onClose} title="Cerrar modal">✕</button>
         </div>
 
-        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto', flex: 1, WebkitOverflowScrolling: 'touch' }}>
           
           {/* BOTÓN / OPCIÓN 1: AUTOMATIZACIÓN EN SEGUNDO PLANO */}
           <div style={{
