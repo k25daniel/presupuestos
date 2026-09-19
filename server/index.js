@@ -1024,12 +1024,7 @@ const handleShortcutsList = (req, res) => {
       if (bgt) targetBudgets = [bgt];
     }
     if (targetBudgets.length === 0) {
-      const active = budgets.find(b => b.id === activeBudgetId && b.categories?.length > 0);
-      if (active) {
-        targetBudgets = [active];
-      } else {
-        targetBudgets = budgets.filter(b => b.categories?.length > 0);
-      }
+      targetBudgets = budgets.filter(b => b.categories?.length > 0);
     }
     if (targetBudgets.length === 0 && budgets.length > 0) {
       targetBudgets = [budgets[0]];
