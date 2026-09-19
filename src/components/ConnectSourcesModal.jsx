@@ -155,13 +155,13 @@ export function ConnectSourcesModal({
                   type="text"
                   className="input-text font-mono"
                   readOnly
-                  value={settings?.webhookToken || ''}
+                  value={currentToken || ''}
                   style={{ fontSize: '0.8rem', color: '#38bdf8', padding: '10px' }}
                 />
                 <button 
                   className="btn btn-secondary" 
                   onClick={() => {
-                    navigator.clipboard.writeText(settings?.webhookToken || '');
+                    navigator.clipboard.writeText(currentToken || '');
                     alert('¡Token copiado! Ahora presiona "Descargar Atajo" y pégalo cuando te lo pregunte el iPhone.');
                   }}
                   style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0, border: '1px solid #38bdf8' }}
