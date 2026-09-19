@@ -243,6 +243,161 @@ export function ConnectSourcesModal({
               </div>
             </button>
 
+            {/* Contenido desplegable Opción 2 */}
+            {openOption === 'background' && (
+              <div style={{
+                padding: '0 16px 16px 16px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                animation: 'fadeIn 0.2s ease'
+              }}>
+                <div style={{
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.2)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px'
+                }}>
+                  <ShieldCheck size={20} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#10b981', marginBottom: '4px' }}>
+                      Enlace Privado y Personal
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                      Cada usuario tiene su propio token en el enlace. Nunca lo compartas.
+                    </div>
+                  </div>
+                  <button 
+                    className="btn btn-secondary" 
+                    onClick={async () => {
+                      setIsRegenerating(true);
+                      try {
+                        const token = localStorage.getItem('session_token');
+                        const res = await fetch('/api/settings/apple-pay-token', {
+                          method: 'POST',
+                          headers: { 'Authorization': `Bearer ${token}` }
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                          setCurrentToken(data.applePayWebhookToken);
+                        }
+                      } finally {
+                        setIsRegenerating(false);
+                      }
+                    }}
+                    disabled={isRegenerating}
+                    style={{ padding: '6px 10px', fontSize: '0.75rem', marginLeft: 'auto' }}
+                  >
+                    <RefreshCw size={14} className={isRegenerating ? "animate-spin" : ""} />
+                    Nueva Clave
+                  </button>
+                </div>
+
+                <div>
+                  <label className="stat-pill-label" style={{ marginBottom: '4px', display: 'block' }}>
+                    ENLACE WEBHOOK AUTOMÁTICO (MÉTODO POST)
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      className="input-text font-mono"
+                      readOnly
+                      value={backgroundUrl}
+                      style={{ fontSize: '0.75rem', color: '#10b981' }}
+                    />
+                    <button 
+                      className="btn btn-secondary" 
+                      onClick={() => {
+                        navigator.clipboard.writeText(backgroundUrl);
+                        setCopiedBackgroundUrl(true);
+                        setTimeout(() => setCopiedBackgroundUrl(false), 2000);
+                      }}
+                      style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+                    >
+                      {copiedBackgroundUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
+                      <span>{copiedBackgroundUrl ? 'Copiado' : 'Copiar'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(0, 0, 0, 0.25)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '12px 14px',
+                  fontSize: '0.8rem',
+                  lineHeight: 1.5,
+                  color: 'var(--text-secondary)'
+                }}>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                    Pasos en la app Atajos (Shortcuts):
+                  </div>
+                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <li>Crea una <strong>Automatización</strong> con disparador <strong>Transacción (Transaction)</strong>.</li>
+                    <li>Agrega la acción <strong>"Obtener contenido de URL"</strong>.</li>
+                    <li>Pega el enlace de arriba. Cambia Método a <strong>POST</strong> y Solicitar cuerpo a <strong>JSON</strong>.</li>
+                    <li>¡Listo! El servidor detectará automáticamente la categoría y el presupuesto correcto basado en tus gastos anteriores.</li>
+                  </ol>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* BOTÓN / OPCIÓN 2: MODO INTERACTIVO */}
+          <div style={{
+            borderRadius: 'var(--radius-md)',
+            border: openOption === 'quicklink' ? '1px solid var(--accent-color)' : '1px solid var(--border-subtle)',
+            background: openOption === 'quicklink' ? 'rgba(14, 165, 233, 0.05)' : 'rgba(255, 255, 255, 0.02)',
+            overflow: 'hidden',
+            transition: 'all 0.2s ease'
+          }}>
+            <button
+              type="button"
+              onClick={() => toggleOption('quicklink')}
+              style={{
+                width: '100%',
+                padding: '14px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                textAlign: 'left'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: 'rgba(14, 165, 233, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#38bdf8',
+                  flexShrink: 0
+                }}>
+                  <Smartphone size={18} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
+                    Opción 1: Modo Interactivo (Recomendado)
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Abre la app lista para confirmar categoría. Soporta presupuestos compartidos.
+                  </div>
+                </div>
+              </div>
+              <div style={{ color: 'var(--text-secondary)', paddingLeft: '8px' }}>
+                {openOption === 'quicklink' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </div>
+            </button>
+
             {/* Contenido desplegable Opción 1 */}
             {openOption === 'quicklink' && (
               <div style={{
