@@ -414,27 +414,43 @@ export function AddExpenseModal({
             {/* 4. Selectores en Cascada Interactivos */}
             <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
-              {/* Presupuesto */}
+              {/* Presupuesto (Botones) */}
               <div className="form-group">
                 <label className="form-label">1. Presupuesto Destino</label>
-                <select
-                  className="select-input"
-                  value={selectedBudgetId}
-                  onChange={(e) => {
-                    setSelectedBudgetId(e.target.value);
-                    const bgt = budgets.find(b => b.id === e.target.value);
-                    const cats = bgt?.categories || [];
-                    setCategoryId(cats[0]?.id || '');
-                    setItemId('');
-                  }}
-                  style={{ height: '46px', width: '100%', fontWeight: 600 }}
-                >
-                  {budgets.map(b => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} ({b.currency}) {b.isMain ? '⭐ Principal' : ''}
-                    </option>
-                  ))}
-                </select>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {budgets.map(b => {
+                    const isSelected = selectedBudgetId === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedBudgetId(b.id);
+                          const cats = b.categories || [];
+                          setCategoryId(cats[0]?.id || '');
+                          setItemId('');
+                        }}
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: '12px',
+                          border: isSelected ? '2px solid var(--accent-amber)' : '1px solid var(--border-subtle)',
+                          background: isSelected ? 'rgba(245, 158, 11, 0.1)' : 'rgba(255,255,255,0.03)',
+                          color: isSelected ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                          fontSize: '0.85rem',
+                          fontWeight: isSelected ? '700' : '500',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px'
+                        }}
+                      >
+                        <span>{b.isMain ? '⭐' : '📁'}</span>
+                        <span>{b.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Categoría (Botones) */}
