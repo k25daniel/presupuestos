@@ -246,169 +246,14 @@ export function ConnectSourcesModal({
             </div>
           </div>
 
-          {/* BOTÓN / OPCIÓN 1: AUTOMATIZACIÓN EN SEGUNDO PLANO */}
-          <div style={{
-            borderRadius: 'var(--radius-md)',
-            border: openOption === 'background' ? '1px solid var(--accent-emerald)' : '1px solid var(--border-subtle)',
-            background: openOption === 'background' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255, 255, 255, 0.02)',
-            overflow: 'hidden',
-            transition: 'all 0.2s ease'
-          }}>
-            {/* Botón activador */}
-            <button
-              type="button"
-              onClick={() => toggleOption('background')}
-              style={{
-                width: '100%',
-                padding: '14px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                textAlign: 'left'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#34d399',
-                  flexShrink: 0
-                }}>
-                  <Zap size={18} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    Opción 2: Modo Silencioso (Segundo Plano)
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Guarda automáticamente sin abrir la app. Los gastos dudosos van a "Pendientes".
-                  </div>
-                </div>
-              </div>
-              <div style={{ color: 'var(--text-secondary)', paddingLeft: '8px' }}>
-                {openOption === 'background' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </div>
-            </button>
-
-            {/* Contenido desplegable Opción 2 */}
-            {openOption === 'background' && (
-              <div style={{
-                padding: '0 16px 16px 16px',
-                borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                animation: 'fadeIn 0.2s ease'
-              }}>
-                <div style={{
-                  background: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.2)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '12px'
-                }}>
-                  <ShieldCheck size={20} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
-                  <div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#10b981', marginBottom: '4px' }}>
-                      Enlace Privado y Personal
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                      Cada usuario tiene su propio token en el enlace. Nunca lo compartas.
-                    </div>
-                  </div>
-                  <button 
-                    className="btn btn-secondary" 
-                    onClick={async () => {
-                      setIsRegenerating(true);
-                      try {
-                        const token = localStorage.getItem('session_token');
-                        const res = await fetch('/api/settings/apple-pay-token', {
-                          method: 'POST',
-                          headers: { 'Authorization': `Bearer ${token}` }
-                        });
-                        const data = await res.json();
-                        if (data.success) {
-                          setCurrentToken(data.applePayWebhookToken);
-                        }
-                      } finally {
-                        setIsRegenerating(false);
-                      }
-                    }}
-                    disabled={isRegenerating}
-                    style={{ padding: '6px 10px', fontSize: '0.75rem', marginLeft: 'auto' }}
-                  >
-                    <RefreshCw size={14} className={isRegenerating ? "animate-spin" : ""} />
-                    Nueva Clave
-                  </button>
-                </div>
-
-                <div>
-                  <label className="stat-pill-label" style={{ marginBottom: '4px', display: 'block' }}>
-                    ENLACE WEBHOOK AUTOMÁTICO (MÉTODO POST)
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="text"
-                      className="input-text font-mono"
-                      readOnly
-                      value={backgroundUrl}
-                      style={{ fontSize: '0.75rem', color: '#10b981' }}
-                    />
-                    <button 
-                      className="btn btn-secondary" 
-                      onClick={() => {
-                        navigator.clipboard.writeText(backgroundUrl);
-                        setCopiedBackgroundUrl(true);
-                        setTimeout(() => setCopiedBackgroundUrl(false), 2000);
-                      }}
-                      style={{ padding: '8px 16px', fontSize: '0.84rem' }}
-                    >
-                      {copiedBackgroundUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
-                      <span>{copiedBackgroundUrl ? 'Copiado' : 'Copiar'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(0, 0, 0, 0.25)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  fontSize: '0.8rem',
-                  lineHeight: 1.5,
-                  color: 'var(--text-secondary)'
-                }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    Pasos en la app Atajos (Shortcuts):
-                  </div>
-                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <li>Crea una <strong>Automatización</strong> con disparador <strong>Transacción (Transaction)</strong>.</li>
-                    <li>Agrega la acción <strong>"Obtener contenido de URL"</strong>.</li>
-                    <li>Pega el enlace de arriba. Cambia Método a <strong>POST</strong> y Solicitar cuerpo a <strong>JSON</strong>.</li>
-                    <li>¡Listo! El servidor detectará automáticamente la categoría y el presupuesto correcto basado en tus gastos anteriores.</li>
-                  </ol>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* BOTÓN / OPCIÓN 2: MODO INTERACTIVO */}
+                    {/* BOTÓN / OPCIÓN 1: MODO INTERACTIVO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
             border: openOption === 'quicklink' ? '1px solid var(--accent-color)' : '1px solid var(--border-subtle)',
             background: openOption === 'quicklink' ? 'rgba(14, 165, 233, 0.05)' : 'rgba(255, 255, 255, 0.02)',
             overflow: 'hidden',
-            transition: 'all 0.2s ease'
+            transition: 'all 0.2s ease',
+            marginBottom: '12px'
           }}>
             <button
               type="button"
@@ -502,20 +347,21 @@ export function ConnectSourcesModal({
                     <li>Crea una <strong>Automatización</strong> con el disparador <strong>Transacción (Transaction)</strong>.</li>
                     <li>Añade <strong>1 Sola Acción</strong>: Buscar la acción <strong>"Abrir URL"</strong> (Open URL).</li>
                     <li>Pega el enlace azul de arriba. <em>(Reemplaza [Importe] y [Comercio] con las variables del atajo)</em>.</li>
-                    <li>¡Listo! Al pagar, se abrirá esta App mostrando todos tus presupuestos (personales y compartidos) para guardar el gasto con un toque.</li>
+                    <li>¡Listo! Al pagar, se abrirá esta App mostrando todos tus presupuestos para guardar el gasto con un toque.</li>
                   </ol>
                 </div>
               </div>
             )}
           </div>
 
-          {/* BOTÓN / OPCIÓN 2: ATAJO EN SEGUNDO PLANO */}
+          {/* BOTÓN / OPCIÓN 2: MODO SILENCIOSO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
-            border: openOption === 'background' ? '1px solid var(--accent-emerald-light)' : '1px solid var(--border-subtle)',
+            border: openOption === 'background' ? '1px solid var(--accent-emerald)' : '1px solid var(--border-subtle)',
             background: openOption === 'background' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255, 255, 255, 0.02)',
             overflow: 'hidden',
-            transition: 'all 0.2s ease'
+            transition: 'all 0.2s ease',
+            marginBottom: '12px'
           }}>
             <button
               type="button"
@@ -567,83 +413,82 @@ export function ConnectSourcesModal({
                 borderTop: '1px solid rgba(255, 255, 255, 0.05)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '14px',
+                gap: '16px',
                 animation: 'fadeIn 0.2s ease'
               }}>
-                {/* Banner de Seguridad y Privacidad */}
                 <div style={{
-                  marginTop: '12px',
                   background: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  border: '1px solid rgba(16, 185, 129, 0.2)',
                   borderRadius: 'var(--radius-sm)',
-                  padding: '10px 12px',
+                  padding: '12px 14px',
                   display: 'flex',
                   alignItems: 'flex-start',
-                  justifyContent: 'space-between',
-                  gap: '10px'
+                  gap: '12px'
                 }}>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                    <Lock size={16} style={{ color: '#34d399', marginTop: '2px', flexShrink: 0 }} />
-                    <div style={{ fontSize: '0.78rem', color: '#e2e8f0', lineHeight: 1.45 }}>
-                      <strong style={{ color: '#34d399' }}>Enlace Privado y Personal:</strong> Cada usuario tiene su propio token en el enlace.
+                  <ShieldCheck size={20} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#10b981', marginBottom: '4px' }}>
+                      Enlace Privado y Personal
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                      Cada usuario tiene su propio token en el enlace. Nunca lo compartas.
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleRegenerateToken}
-                    disabled={isRegenerating}
-                    title="Regenerar tu clave privada si deseas revocar el acceso anterior"
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      borderRadius: '6px',
-                      padding: '4px 8px',
-                      fontSize: '0.72rem',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0
+                  <button 
+                    className="btn btn-secondary" 
+                    onClick={async () => {
+                      setIsRegenerating(true);
+                      try {
+                        const token = localStorage.getItem('session_token');
+                        const res = await fetch('/api/settings/apple-pay-token', {
+                          method: 'POST',
+                          headers: { 'Authorization': "Bearer " + token }
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                          setCurrentToken(data.applePayWebhookToken);
+                        }
+                      } finally {
+                        setIsRegenerating(false);
+                      }
                     }}
+                    disabled={isRegenerating}
+                    style={{ padding: '6px 10px', fontSize: '0.75rem', marginLeft: 'auto' }}
                   >
-                    <RefreshCw size={12} style={{ animation: isRegenerating ? 'spin 1s linear infinite' : 'none' }} />
-                    <span>{isRegenerating ? 'Nueva Clave' : 'Nueva Clave'}</span>
+                    <RefreshCw size={14} className={isRegenerating ? "animate-spin" : ""} />
+                    Nueva Clave
                   </button>
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <label className="stat-pill-label" style={{ fontWeight: 600 }}>
-                      Enlace Webhook Automático (Método GET)
-                    </label>
-                  </div>
+                  <label className="stat-pill-label" style={{ marginBottom: '4px', display: 'block' }}>
+                    ENLACE WEBHOOK AUTOMÁTICO (MÉTODO POST)
+                  </label>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="text"
                       className="input-text font-mono"
                       readOnly
                       value={backgroundUrl}
-                      style={{ fontSize: '0.73rem', color: 'var(--accent-emerald-light)', background: 'rgba(15, 23, 42, 0.6)' }}
+                      style={{ fontSize: '0.75rem', color: '#10b981' }}
                     />
                     <button 
-                      className="btn btn-primary" 
-                      onClick={handleCopyBackgroundUrl}
-                      style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
+                      className="btn btn-secondary" 
+                      onClick={() => {
+                        navigator.clipboard.writeText(backgroundUrl);
+                        setCopiedBackgroundUrl(true);
+                        setTimeout(() => setCopiedBackgroundUrl(false), 2000);
+                      }}
+                      style={{ padding: '8px 16px', fontSize: '0.84rem' }}
                     >
-                      {copiedBackgroundUrl ? <Check size={16} /> : <Copy size={16} />}
+                      {copiedBackgroundUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
                       <span>{copiedBackgroundUrl ? 'Copiado' : 'Copiar'}</span>
                     </button>
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '3px' }}>
-                    Guarda la compra silenciosamente. Si no detecta la categoría automáticamente, lo envía a tu "Bandeja de Pendientes" en la app.
-                  </div>
                 </div>
 
-                {/* Guía paso a paso */}
                 <div style={{
-                  background: 'rgba(0, 0, 0, 0.3)',
+                  background: 'rgba(0, 0, 0, 0.25)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '12px 14px',
@@ -651,23 +496,20 @@ export function ConnectSourcesModal({
                   lineHeight: 1.5,
                   color: 'var(--text-secondary)'
                 }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Smartphone size={16} style={{ color: '#34d399' }} />
-                    <span>Pasos en la app Atajos de tu iPhone:</span>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                    Pasos en la app Atajos (Shortcuts):
                   </div>
-                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <li>Crea una <strong>Automatización</strong> con el disparador <strong>Transacción (Transaction)</strong>.</li>
-                    <li>Añade <strong>1 Sola Acción</strong>: Buscar la acción <strong>"Obtener contenido de URL"</strong> (Get Contents of URL).</li>
-                    <li>Pega el enlace verde de arriba.</li>
-                    <li>Dentro del enlace, borra los corchetes y usa las <strong>Variables del Atajo</strong> para rellenar Importe, Comercio y Tarjeta.</li>
-                    <li>Asegúrate de que el Método diga <strong>GET</strong>. <em>¡No cambies nada más! No hay que configurar ningún cuerpo ni JSON.</em></li>
+                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <li>Crea una <strong>Automatización</strong> con disparador <strong>Transacción (Transaction)</strong>.</li>
+                    <li>Agrega la acción <strong>"Obtener contenido de URL"</strong>.</li>
+                    <li>Pega el enlace de arriba. Cambia Método a <strong>POST</strong> y Solicitar cuerpo a <strong>JSON</strong>.</li>
+                    <li>¡Listo! El servidor detectará automáticamente la categoría y el presupuesto correcto basado en tus gastos anteriores.</li>
                   </ol>
                 </div>
               </div>
             )}
           </div>
-
-          {/* BOTÓN / OPCIÓN 3: SIMULADOR Y PRUEBA EN VIVO */}
+{/* BOTÓN / OPCIÓN 3: SIMULADOR Y PRUEBA EN VIVO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
             border: openOption === 'simulator' ? '1px solid var(--accent-indigo)' : '1px solid var(--border-subtle)',
