@@ -15,7 +15,8 @@ import {
   RefreshCw,
   Lock,
   List,
-  Download
+  Download,
+  Link2
 } from 'lucide-react';
 
 export function ConnectSourcesModal({
@@ -127,53 +128,111 @@ export function ConnectSourcesModal({
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           
-          {/* BANNER DE DESCARGA DE ATAJO OFICIAL */}
+          {/* BLOQUE DE ENLACES PARA EL ATAJO */}
           <div style={{
-            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(99, 102, 241, 0.1))',
-            border: '1px solid rgba(14, 165, 233, 0.2)',
+            background: 'rgba(255, 255, 255, 0.03)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
-            alignItems: 'center',
-            textAlign: 'center',
+            gap: '16px',
             marginBottom: '4px'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#0ea5e9', fontWeight: 700, fontSize: '0.95rem' }}>
-              <Download size={20} />
-              <span>Instalación en 1 Clic (NUEVO)</span>
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              Descarga el Atajo Oficial listo para usar. Al instalarlo te pedirá tu Token Personal para conectarse a tu cuenta.
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.95rem' }}>
+                <Link2 size={20} />
+                <span>Enlaces para tu Atajo de Apple</span>
+              </div>
+              <button 
+                className="btn btn-secondary" 
+                onClick={async () => {
+                  setIsRegenerating(true);
+                  try {
+                    const token = localStorage.getItem('session_token');
+                    const res = await fetch('/api/settings/apple-pay-token', {
+                      method: 'POST',
+                      headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                      setCurrentToken(data.applePayWebhookToken);
+                    }
+                  } finally {
+                    setIsRegenerating(false);
+                  }
+                }}
+                disabled={isRegenerating}
+                style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+              >
+                <RefreshCw size={14} className={isRegenerating ? "animate-spin" : ""} />
+                Nueva Clave
+              </button>
             </div>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '4px' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'left', fontWeight: 600 }}>1. COPIA TU TOKEN PERSONAL:</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              Copia y pega estos enlaces en las acciones de tu atajo en el iPhone. Cada enlace contiene tu token personal único.
+            </div>
+
+            {/* GET URL */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>1. ENLACE PARA CONSULTAR CATEGORÍAS</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--accent-indigo)', fontWeight: 700 }}>GET /list</div>
+              </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input
                   type="text"
                   className="input-text font-mono"
                   readOnly
-                  value={currentToken || ''}
-                  style={{ fontSize: '0.8rem', color: '#38bdf8', padding: '10px' }}
+                  value={`${window.location.origin}/api/shortcuts/list?token=${currentToken}`}
+                  style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '10px' }}
                 />
                 <button 
                   className="btn btn-secondary" 
                   onClick={() => {
-                    navigator.clipboard.writeText(currentToken || '');
-                    alert('¡Token copiado! Ahora presiona "Descargar Atajo" y pégalo cuando te lo pregunte el iPhone.');
+                    navigator.clipboard.writeText(`${window.location.origin}/api/shortcuts/list?token=${currentToken}`);
+                    setCopiedListUrl(true);
+                    setTimeout(() => setCopiedListUrl(false), 2000);
                   }}
-                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0, border: '1px solid #38bdf8' }}
+                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
                 >
-                  <Copy size={16} color="#38bdf8" />
-                  <span style={{ color: '#38bdf8' }}>Copiar</span>
+                  {copiedListUrl ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
+                  <span>{copiedListUrl ? 'Copiado' : 'Copiar'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* POST URL */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>2. ENLACE PARA REGISTRAR EL GASTO</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--accent-emerald)', fontWeight: 700 }}>POST /webhook</div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="text"
+                  className="input-text font-mono"
+                  readOnly
+                  value={`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`}
+                  style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '10px' }}
+                />
+                <button 
+                  className="btn btn-secondary" 
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`);
+                    setCopiedUrl(true);
+                    setTimeout(() => setCopiedUrl(false), 2000);
+                  }}
+                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
+                >
+                  {copiedUrl ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
+                  <span>{copiedUrl ? 'Copiado' : 'Copiar'}</span>
                 </button>
               </div>
             </div>
 
             <div style={{ width: '100%', marginTop: '6px' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'left', fontWeight: 600, marginBottom: '6px' }}>2. DESCARGA EL ATAJO:</div>
               <a
                 href="https://www.icloud.com/shortcuts/fe5b7ea72a4e4becbf446f0a8e6983e4"
                 target="_blank"
@@ -182,13 +241,9 @@ export function ConnectSourcesModal({
                 style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#0ea5e9', color: 'white', padding: '12px' }}
               >
                 <Download size={18} />
-                <span>Descargar Atajo para iPhone</span>
+                <span>Descargar Plantilla del Atajo</span>
               </a>
             </div>
-          </div>
-
-          <div style={{ textAlign: 'center', margin: '4px 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-            — O CONFIGÚRALO MANUALMENTE —
           </div>
 
           {/* BOTÓN / OPCIÓN 1: AUTOMATIZACIÓN EN SEGUNDO PLANO */}
