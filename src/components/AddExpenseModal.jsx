@@ -553,7 +553,6 @@ export function AddExpenseModal({
                   </label>
                 </div>
               </div>
-            </div>
 
           </div>
 

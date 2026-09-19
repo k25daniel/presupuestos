@@ -46,7 +46,7 @@ export function ConnectSourcesModal({
   const quickOpenUrl = `${window.location.origin}/?shortcut=1&amount=[Importe]&merchant=[Comercio]&card=[Tarjeta]`;
   const backgroundUrl = `${window.location.origin}/api/webhook/apple-pay?token=${currentToken}&amount=[Importe]&merchant=[Comercio]&card=[Tarjeta]&autoClassify=true`;
 
-  const [copiedQuickUrl, setCopiedQuickUrl] = useState(false);
+
   const [copiedBackgroundUrl, setCopiedBackgroundUrl] = useState(false);
 
   const handleCopyQuickUrl = () => {
@@ -214,46 +214,32 @@ export function ConnectSourcesModal({
                 cursor: 'pointer',
                 textAlign: 'left'
               }}
-            <button
-              type="button"
-              onClick={() => toggleOption('quicklink')}
-              style={{
-                width: '100%',
-                padding: '14px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                textAlign: 'left'
-              }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  background: 'rgba(14, 165, 233, 0.2)',
+                  background: 'rgba(16, 185, 129, 0.2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#38bdf8',
+                  color: '#34d399',
                   flexShrink: 0
                 }}>
-                  <Smartphone size={18} />
+                  <Zap size={18} />
                 </div>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    Opción 1: Modo Interactivo (Recomendado)
+                    Opción 2: Modo Silencioso (Segundo Plano)
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Abre la app lista para confirmar categoría. Soporta presupuestos compartidos.
+                    Guarda automáticamente sin abrir la app. Los gastos dudosos van a "Pendientes".
                   </div>
                 </div>
               </div>
               <div style={{ color: 'var(--text-secondary)', paddingLeft: '8px' }}>
-                {openOption === 'quicklink' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                {openOption === 'background' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
 
