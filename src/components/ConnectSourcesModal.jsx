@@ -128,7 +128,7 @@ export function ConnectSourcesModal({
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           
-          {/* BLOQUE DE ENLACES PARA EL ATAJO */}
+                    {/* BLOQUE DE ENLACES PARA EL ATAJO */}
           <div style={{
             background: 'rgba(255, 255, 255, 0.03)',
             border: '1px solid var(--border-subtle)',
@@ -142,7 +142,7 @@ export function ConnectSourcesModal({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-color)', fontWeight: 700, fontSize: '0.95rem' }}>
                 <Link2 size={20} />
-                <span>Enlaces para tu Atajo de Apple</span>
+                <span>Atajo en Segundo Plano (Recomendado)</span>
               </div>
               <button 
                 className="btn btn-secondary" 
@@ -152,7 +152,7 @@ export function ConnectSourcesModal({
                     const token = localStorage.getItem('session_token');
                     const res = await fetch('/api/settings/apple-pay-token', {
                       method: 'POST',
-                      headers: { 'Authorization': `Bearer ${token}` }
+                      headers: { 'Authorization': "Bearer " + token }
                     });
                     const data = await res.json();
                     if (data.success) {
@@ -171,82 +171,134 @@ export function ConnectSourcesModal({
             </div>
             
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              Copia y pega estos enlaces en las acciones de tu atajo en el iPhone. Cada enlace contiene tu token personal único.
+              Guarda tus gastos automáticamente sin abrir la app. Los gastos dudosos irán a la Bandeja de Pendientes. Sigue estos 3 pasos:
             </div>
 
-            {/* GET URL */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>1. ENLACE PARA CONSULTAR CATEGORÍAS</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--accent-indigo)', fontWeight: 700 }}>GET /list</div>
+            {/* PASO 1 */}
+            <div style={{
+              background: 'rgba(14, 165, 233, 0.08)',
+              border: '1px solid rgba(14, 165, 233, 0.2)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }}>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.85rem' }}>
+                Paso 1: Descargar Plantilla
               </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  className="input-text font-mono"
-                  readOnly
-                  value={`${window.location.origin}/api/shortcuts/list?token=${currentToken}`}
-                  style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '10px' }}
-                />
-                <button 
-                  className="btn btn-secondary" 
-                  onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/api/shortcuts/list?token=${currentToken}`);
-                    setCopiedListUrl(true);
-                    setTimeout(() => setCopiedListUrl(false), 2000);
-                  }}
-                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
-                >
-                  {copiedListUrl ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
-                  <span>{copiedListUrl ? 'Copiado' : 'Copiar'}</span>
-                </button>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                Instala el atajo base en tu iPhone. Luego entra a editarlo y pégale los dos enlaces de abajo (tienen tu código personal privado).
               </div>
-            </div>
-
-            {/* POST URL */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>2. ENLACE PARA REGISTRAR EL GASTO</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--accent-emerald)', fontWeight: 700 }}>POST /webhook</div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  className="input-text font-mono"
-                  readOnly
-                  value={`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`}
-                  style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', padding: '10px' }}
-                />
-                <button 
-                  className="btn btn-secondary" 
-                  onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`);
-                    setCopiedUrl(true);
-                    setTimeout(() => setCopiedUrl(false), 2000);
-                  }}
-                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0 }}
-                >
-                  {copiedUrl ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
-                  <span>{copiedUrl ? 'Copiado' : 'Copiar'}</span>
-                </button>
-              </div>
-            </div>
-
-            <div style={{ width: '100%', marginTop: '6px' }}>
               <a
                 href="https://www.icloud.com/shortcuts/fe5b7ea72a4e4becbf446f0a8e6983e4"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary"
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#0ea5e9', color: 'white', padding: '12px' }}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#0ea5e9', color: 'white', padding: '10px', marginTop: '4px' }}
               >
-                <Download size={18} />
-                <span>Descargar Plantilla del Atajo</span>
+                <Download size={16} />
+                <span>Descargar Atajo en tu iPhone</span>
               </a>
+
+              {/* GET URL */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>ENLACE PARA CONSULTAR CATEGORÍAS (GET)</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="input-text font-mono"
+                    readOnly
+                    value={`${window.location.origin}/api/shortcuts/list?token=${currentToken}`}
+                    style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', padding: '8px' }}
+                  />
+                  <button 
+                    className="btn btn-secondary" 
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/api/shortcuts/list?token=${currentToken}`);
+                      setCopiedListUrl(true);
+                      setTimeout(() => setCopiedListUrl(false), 2000);
+                    }}
+                    style={{ padding: '6px 12px', fontSize: '0.75rem', flexShrink: 0 }}
+                  >
+                    {copiedListUrl ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                    <span>{copiedListUrl ? 'Copiado' : 'Copiar'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* POST URL */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>ENLACE PARA REGISTRAR EL GASTO (POST)</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="input-text font-mono"
+                    readOnly
+                    value={`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`}
+                    style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', padding: '8px' }}
+                  />
+                  <button 
+                    className="btn btn-secondary" 
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/api/webhook/apple-pay?token=${currentToken}`);
+                      setCopiedUrl(true);
+                      setTimeout(() => setCopiedUrl(false), 2000);
+                    }}
+                    style={{ padding: '6px 12px', fontSize: '0.75rem', flexShrink: 0 }}
+                  >
+                    {copiedUrl ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                    <span>{copiedUrl ? 'Copiado' : 'Copiar'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* PASO 2 */}
+            <div style={{
+              background: 'rgba(0, 0, 0, 0.2)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '12px',
+              fontSize: '0.8rem',
+              lineHeight: 1.5,
+              color: 'var(--text-secondary)'
+            }}>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                Paso 2: Crear la Automatización
+              </div>
+              <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li>En la app Atajos ve a <strong>Automatización</strong> y dale a "+" para crear una nueva.</li>
+                <li>Escoge el disparador <strong>Transacción (Transaction)</strong> y selecciona tus tarjetas.</li>
+                <li>Importante: Selecciona <strong>"Ejecutar inmediatamente"</strong> (Run immediately) y apaga la opción de notificar al ejecutar.</li>
+              </ol>
+            </div>
+
+            {/* PASO 3 */}
+            <div style={{
+              background: 'rgba(16, 185, 129, 0.05)',
+              border: '1px solid rgba(16, 185, 129, 0.2)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '12px',
+              fontSize: '0.8rem',
+              lineHeight: 1.5,
+              color: 'var(--text-secondary)'
+            }}>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', color: '#10b981' }}>
+                Paso 3: Vincular el Atajo
+              </div>
+              <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <li>Dentro de la automatización que creaste, agrega <strong>1 sola acción</strong>: "Ejecutar Atajo" (Run Shortcut).</li>
+                <li>Selecciona la plantilla "Presupuestos" que descargaste en el Paso 1. ¡Y listo!</li>
+              </ol>
             </div>
           </div>
 
-                    {/* BOTÓN / OPCIÓN 1: MODO INTERACTIVO */}
+{/* BOTÓN / OPCIÓN 1: MODO INTERACTIVO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
             border: openOption === 'quicklink' ? '1px solid var(--accent-color)' : '1px solid var(--border-subtle)',
@@ -354,162 +406,7 @@ export function ConnectSourcesModal({
             )}
           </div>
 
-          {/* BOTÓN / OPCIÓN 2: MODO SILENCIOSO */}
-          <div style={{
-            borderRadius: 'var(--radius-md)',
-            border: openOption === 'background' ? '1px solid var(--accent-emerald)' : '1px solid var(--border-subtle)',
-            background: openOption === 'background' ? 'rgba(16, 185, 129, 0.05)' : 'rgba(255, 255, 255, 0.02)',
-            overflow: 'hidden',
-            transition: 'all 0.2s ease',
-            marginBottom: '12px'
-          }}>
-            <button
-              type="button"
-              onClick={() => toggleOption('background')}
-              style={{
-                width: '100%',
-                padding: '14px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                textAlign: 'left'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  background: 'rgba(16, 185, 129, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#34d399',
-                  flexShrink: 0
-                }}>
-                  <Zap size={18} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    Opción 2: Modo Silencioso (Segundo Plano)
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Guarda automáticamente sin abrir la app. Los gastos dudosos van a "Pendientes".
-                  </div>
-                </div>
-              </div>
-              <div style={{ color: 'var(--text-secondary)', paddingLeft: '8px' }}>
-                {openOption === 'background' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </div>
-            </button>
-
-            {/* Contenido desplegable Opción 2 */}
-            {openOption === 'background' && (
-              <div style={{
-                padding: '0 16px 16px 16px',
-                borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                animation: 'fadeIn 0.2s ease'
-              }}>
-                <div style={{
-                  background: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.2)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '12px'
-                }}>
-                  <ShieldCheck size={20} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
-                  <div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#10b981', marginBottom: '4px' }}>
-                      Enlace Privado y Personal
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                      Cada usuario tiene su propio token en el enlace. Nunca lo compartas.
-                    </div>
-                  </div>
-                  <button 
-                    className="btn btn-secondary" 
-                    onClick={async () => {
-                      setIsRegenerating(true);
-                      try {
-                        const token = localStorage.getItem('session_token');
-                        const res = await fetch('/api/settings/apple-pay-token', {
-                          method: 'POST',
-                          headers: { 'Authorization': "Bearer " + token }
-                        });
-                        const data = await res.json();
-                        if (data.success) {
-                          setCurrentToken(data.applePayWebhookToken);
-                        }
-                      } finally {
-                        setIsRegenerating(false);
-                      }
-                    }}
-                    disabled={isRegenerating}
-                    style={{ padding: '6px 10px', fontSize: '0.75rem', marginLeft: 'auto' }}
-                  >
-                    <RefreshCw size={14} className={isRegenerating ? "animate-spin" : ""} />
-                    Nueva Clave
-                  </button>
-                </div>
-
-                <div>
-                  <label className="stat-pill-label" style={{ marginBottom: '4px', display: 'block' }}>
-                    ENLACE WEBHOOK AUTOMÁTICO (MÉTODO POST)
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="text"
-                      className="input-text font-mono"
-                      readOnly
-                      value={backgroundUrl}
-                      style={{ fontSize: '0.75rem', color: '#10b981' }}
-                    />
-                    <button 
-                      className="btn btn-secondary" 
-                      onClick={() => {
-                        navigator.clipboard.writeText(backgroundUrl);
-                        setCopiedBackgroundUrl(true);
-                        setTimeout(() => setCopiedBackgroundUrl(false), 2000);
-                      }}
-                      style={{ padding: '8px 16px', fontSize: '0.84rem' }}
-                    >
-                      {copiedBackgroundUrl ? <Check size={16} style={{ color: '#10b981' }} /> : <Copy size={16} />}
-                      <span>{copiedBackgroundUrl ? 'Copiado' : 'Copiar'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(0, 0, 0, 0.25)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  fontSize: '0.8rem',
-                  lineHeight: 1.5,
-                  color: 'var(--text-secondary)'
-                }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                    Pasos en la app Atajos (Shortcuts):
-                  </div>
-                  <ol style={{ paddingLeft: '18px', margin: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <li>Crea una <strong>Automatización</strong> con disparador <strong>Transacción (Transaction)</strong>.</li>
-                    <li>Agrega la acción <strong>"Obtener contenido de URL"</strong>.</li>
-                    <li>Pega el enlace de arriba. Cambia Método a <strong>POST</strong> y Solicitar cuerpo a <strong>JSON</strong>.</li>
-                    <li>¡Listo! El servidor detectará automáticamente la categoría y el presupuesto correcto basado en tus gastos anteriores.</li>
-                  </ol>
-                </div>
-              </div>
-            )}
-          </div>
-{/* BOTÓN / OPCIÓN 3: SIMULADOR Y PRUEBA EN VIVO */}
+          {/* BOTÓN / OPCIÓN 3: SIMULADOR Y PRUEBA EN VIVO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
             border: openOption === 'simulator' ? '1px solid var(--accent-indigo)' : '1px solid var(--border-subtle)',
@@ -549,7 +446,7 @@ export function ConnectSourcesModal({
                 </div>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                    Opción 3: Probar y Simular Atajo en Vivo
+                    Opción 2: Probar y Simular Atajo en Vivo
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     Comprueba la detección inteligente de comercios o simula un envío real
