@@ -411,7 +411,7 @@ export function AddExpenseModal({
               </div>
             )}
 
-            {/* 4. Selectores Manuales en Cascada */}
+            {/* 4. Selectores en Cascada Interactivos */}
             <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               
               {/* Presupuesto */}
@@ -437,45 +437,78 @@ export function AddExpenseModal({
                 </select>
               </div>
 
-              {/* Categoría y Subcategoría */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">2. Categoría</label>
-                  <select
-                    className="select-input"
-                    value={categoryId || currentCats[0]?.id}
-                    onChange={(e) => {
-                      setCategoryId(e.target.value);
-                      setItemId('');
-                    }}
-                    style={{ height: '46px', width: '100%' }}
-                  >
-                    {currentCats.map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">3. Subcategoría</label>
-                  <select
-                    className="select-input"
-                    value={itemId}
-                    onChange={(e) => setItemId(e.target.value)}
-                    style={{ height: '46px', width: '100%' }}
-                  >
-                    <option value="">(Sin asignar a subcategoría)</option>
-                    {currentItems.map(i => {
-                      const natEmoji = i.nature === 'ahorro' ? '🌱 Ahorro' : (i.nature === 'no_esencial' ? '✨ No Esencial' : '🛡️ Esencial');
-                      return (
-                        <option key={i.id} value={i.id}>
-                          {i.name} — {natEmoji}
-                        </option>
-                      );
-                    })}
-                  </select>
+              {/* Categoría (Botones) */}
+              <div className="form-group">
+                <label className="form-label">2. Categoría</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {currentCats.map(c => {
+                    const isSelected = categoryId === c.id || (!categoryId && currentCats[0]?.id === c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setCategoryId(c.id);
+                          setItemId(''); // Limpiar subcategoría al cambiar categoría
+                        }}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '20px',
+                          border: isSelected ? 'none' : '1px solid var(--border-subtle)',
+                          background: isSelected ? 'var(--accent-indigo)' : 'rgba(255,255,255,0.03)',
+                          color: isSelected ? '#ffffff' : 'var(--text-secondary)',
+                          fontSize: '0.82rem',
+                          fontWeight: isSelected ? '600' : '400',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease',
+                          boxShadow: isSelected ? '0 2px 8px rgba(99, 102, 241, 0.3)' : 'none'
+                        }}
+                      >
+                        {c.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+
+              {/* Subcategoría (Botones, solo aparece tras elegir categoría) */}
+              {(categoryId || currentCats[0]?.id) && currentItems.length > 0 && (
+                <div className="form-group" style={{ animation: 'fadeIn 0.3s ease' }}>
+                  <label className="form-label">3. Subcategoría</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '8px' }}>
+                    {currentItems.map(i => {
+                      const isSelected = itemId === i.id;
+                      const natEmoji = i.nature === 'ahorro' ? '🌱' : (i.nature === 'no_esencial' ? '✨' : '🛡️');
+                      return (
+                        <button
+                          key={i.id}
+                          type="button"
+                          onClick={() => setItemId(i.id === itemId ? '' : i.id)} // Permite deseleccionar
+                          style={{
+                            padding: '10px 10px',
+                            borderRadius: '12px',
+                            border: isSelected ? '1px solid var(--accent-cyan)' : '1px solid var(--border-subtle)',
+                            background: isSelected ? 'rgba(14, 165, 233, 0.12)' : 'rgba(255,255,255,0.02)',
+                            color: isSelected ? 'var(--accent-cyan)' : 'var(--text-secondary)',
+                            fontSize: '0.78rem',
+                            textAlign: 'left',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease',
+                            lineHeight: 1.2
+                          }}
+                        >
+                          <span style={{ fontSize: '1rem' }}>{natEmoji}</span>
+                          <span style={{ fontWeight: isSelected ? '600' : '400' }}>{i.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
 
               {/* Fecha y Recordar Regla */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', alignItems: 'center' }}>
