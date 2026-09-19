@@ -14,7 +14,8 @@ import {
   ArrowRight,
   RefreshCw,
   Lock,
-  List
+  List,
+  Download
 } from 'lucide-react';
 
 export function ConnectSourcesModal({
@@ -126,6 +127,70 @@ export function ConnectSourcesModal({
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           
+          {/* BANNER DE DESCARGA DE ATAJO OFICIAL */}
+          <div style={{
+            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(99, 102, 241, 0.1))',
+            border: '1px solid rgba(14, 165, 233, 0.2)',
+            borderRadius: 'var(--radius-md)',
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            alignItems: 'center',
+            textAlign: 'center',
+            marginBottom: '4px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#0ea5e9', fontWeight: 700, fontSize: '0.95rem' }}>
+              <Download size={20} />
+              <span>Instalación en 1 Clic (NUEVO)</span>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+              Descarga el Atajo Oficial listo para usar. Al instalarlo te pedirá tu Token Personal para conectarse a tu cuenta.
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'left', fontWeight: 600 }}>1. COPIA TU TOKEN PERSONAL:</div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="text"
+                  className="input-text font-mono"
+                  readOnly
+                  value={settings?.webhookToken || ''}
+                  style={{ fontSize: '0.8rem', color: '#38bdf8', padding: '10px' }}
+                />
+                <button 
+                  className="btn btn-secondary" 
+                  onClick={() => {
+                    navigator.clipboard.writeText(settings?.webhookToken || '');
+                    alert('¡Token copiado! Ahora presiona "Descargar Atajo" y pégalo cuando te lo pregunte el iPhone.');
+                  }}
+                  style={{ padding: '8px 14px', fontSize: '0.82rem', flexShrink: 0, border: '1px solid #38bdf8' }}
+                >
+                  <Copy size={16} color="#38bdf8" />
+                  <span style={{ color: '#38bdf8' }}>Copiar</span>
+                </button>
+              </div>
+            </div>
+
+            <div style={{ width: '100%', marginTop: '6px' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'left', fontWeight: 600, marginBottom: '6px' }}>2. DESCARGA EL ATAJO:</div>
+              <a
+                href="https://www.icloud.com/shortcuts/fe5b7ea72a4e4becbf446f0a8e6983e4"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: '#0ea5e9', color: 'white', padding: '12px' }}
+              >
+                <Download size={18} />
+                <span>Descargar Atajo para iPhone</span>
+              </a>
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'center', margin: '4px 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            — O CONFIGÚRALO MANUALMENTE —
+          </div>
+
           {/* BOTÓN / OPCIÓN 1: AUTOMATIZACIÓN EN SEGUNDO PLANO */}
           <div style={{
             borderRadius: 'var(--radius-md)',
