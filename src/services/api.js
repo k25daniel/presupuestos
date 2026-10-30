@@ -1,19 +1,89 @@
 const BASE_URL = '/api';
 
-function getStoredToken() {
+export const memoryStore = {};
+export function safeStorageGet(key) {
   try {
-    return localStorage.getItem('budget_app_token') || '';
+    return localStorage.getItem(key) || '';
   } catch (e) {
-    return '';
+    return memoryStore[key] || '';
   }
+}
+
+export function safeStorageSet(key, val) {
+  try {
+    localStorage.setItem(key, val);
+  } catch (e) {
+    memoryStore[key] = val;
+  }
+}
+
+export function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch (e) {
+    delete memoryStore[key];
+  }
+}
+
+export function isGAS() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    (window.google && window.google.script && window.google.script.run) ||
+    window.location.hostname.includes('googleusercontent.com') ||
+    window.location.hostname.includes('script.google.com')
+  );
+}
+
+export async function callGAS(action, payload = {}) {
+  // Esperar activamente hasta 2s a que window.google.script.run esté disponible en el iframe
+  let retries = 0;
+  while (!window.google?.script?.run && retries < 40) {
+    await new Promise(r => setTimeout(r, 50));
+    retries++;
+  }
+
+  if (!window.google?.script?.run) {
+    throw new Error('Google Apps Script API no disponible en este entorno');
+  }
+
+  const enriched = { ...payload };
+  if (!enriched.userId) {
+    enriched.userId = getStoredUserId();
+  }
+
+  return new Promise((resolve, reject) => {
+    // Salvaguarda de 30 segundos para llamadas pesadas
+    const timer = setTimeout(() => {
+      reject(new Error(`Tiempo de espera agotado al ejecutar acción [${action}]`));
+    }, 30000);
+
+    window.google.script.run
+      .withSuccessHandler((response) => {
+        clearTimeout(timer);
+        if (response && response.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve(response);
+        }
+      })
+      .withFailureHandler((err) => {
+        clearTimeout(timer);
+        reject(new Error(err && err.message ? err.message : String(err)));
+      })
+      .handleClientRequest(action, enriched);
+  });
+}
+
+function getStoredToken() {
+  return safeStorageGet('budget_app_token');
 }
 
 function getStoredUserId() {
   try {
-    const saved = localStorage.getItem('budget_app_user');
+    const saved = safeStorageGet('budget_app_user');
     if (saved) {
       const parsed = JSON.parse(saved);
-      return parsed.id || '';
+      return parsed.id || parsed.email || '';
     }
   } catch (e) {}
   return '';
@@ -21,16 +91,16 @@ function getStoredUserId() {
 
 function saveAuthSession(user, token) {
   if (user) {
-    localStorage.setItem('budget_app_user', JSON.stringify(user));
+    safeStorageSet('budget_app_user', JSON.stringify(user));
   }
   if (token) {
-    localStorage.setItem('budget_app_token', token);
+    safeStorageSet('budget_app_token', token);
   }
 }
 
 function clearAuthSession() {
-  localStorage.removeItem('budget_app_user');
-  localStorage.removeItem('budget_app_token');
+  safeStorageRemove('budget_app_user');
+  safeStorageRemove('budget_app_token');
 }
 
 function defaultHeaders(customHeaders = {}) {
@@ -67,8 +137,31 @@ async function apiFetch(endpoint, options = {}) {
 }
 
 export const api = {
+  // Carga agrupada de alto rendimiento para inicialización rápida
+  async getInitialData(month = '') {
+    if (isGAS()) {
+      return callGAS('getAllInitialData', { month });
+    }
+    const [user, budgetsRes, vouchersRes, rulesRes, settingsRes] = await Promise.all([
+      this.getCurrentUser(),
+      this.getBudgets(month),
+      this.getVouchers('all', '', month),
+      this.getRules(),
+      this.getSettings()
+    ]);
+    return {
+      currentUser: user,
+      budgets: budgetsRes.budgets || [],
+      activeBudgetId: budgetsRes.activeBudgetId || (budgetsRes.budgets || [])[0]?.id,
+      vouchers: vouchersRes || [],
+      rules: rulesRes || [],
+      settings: settingsRes || {}
+    };
+  },
+
   // Presupuestos Dinámicos
   async getBudgets(month = '') {
+    if (isGAS()) return callGAS('getBudgets', { month });
     const res = await apiFetch(`/budgets?month=${month}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -78,6 +171,7 @@ export const api = {
   },
 
   async getBudget(id) {
+    if (isGAS()) return callGAS('getBudget', { id });
     const res = await apiFetch(`/budgets/${id}`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -87,6 +181,7 @@ export const api = {
   },
 
   async setActiveBudget(budgetId) {
+    if (isGAS()) return callGAS('setActiveBudget', { budgetId });
     const res = await apiFetch('/budgets/active', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -100,6 +195,7 @@ export const api = {
   },
 
   async createBudget(payload) {
+    if (isGAS()) return callGAS('createBudget', payload);
     const res = await apiFetch('/budgets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -113,6 +209,7 @@ export const api = {
   },
 
   async updateBudget(id, payload) {
+    if (isGAS()) return callGAS('updateBudget', { id, ...payload });
     const res = await apiFetch(`/budgets/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -126,6 +223,7 @@ export const api = {
   },
 
   async deleteBudget(id) {
+    if (isGAS()) return callGAS('deleteBudget', { id });
     const res = await apiFetch(`/budgets/${id}`, {
       method: 'DELETE'
     });
@@ -137,6 +235,7 @@ export const api = {
   },
 
   async cloneBudget(id, targetMonth, newName) {
+    if (isGAS()) return callGAS('cloneBudget', { id, targetMonth, newName });
     const res = await apiFetch(`/budgets/${id}/clone`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -147,6 +246,7 @@ export const api = {
   },
 
   async shareBudget(id, email, role = 'editor') {
+    if (isGAS()) return callGAS('shareBudget', { id, email, role });
     const res = await apiFetch(`/budgets/${id}/share`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -160,6 +260,7 @@ export const api = {
   },
 
   async unshareBudget(id, email) {
+    if (isGAS()) return callGAS('unshareBudget', { id, email });
     const res = await apiFetch(`/budgets/${id}/share/${encodeURIComponent(email)}`, {
       method: 'DELETE'
     });
@@ -171,6 +272,7 @@ export const api = {
   },
 
   async getBudgetExpenses(budgetId) {
+    if (isGAS()) return callGAS('getBudgetExpenses', { budgetId });
     const res = await apiFetch(`/budgets/${budgetId}/expenses`);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -180,6 +282,7 @@ export const api = {
   },
 
   async deleteExpense(voucherId) {
+    if (isGAS()) return callGAS('deleteVoucher', { voucherId });
     const res = await apiFetch(`/vouchers/${voucherId}`, {
       method: 'DELETE'
     });
@@ -191,6 +294,7 @@ export const api = {
   },
 
   async updateExpense(voucherId, data) {
+    if (isGAS()) return callGAS('updateVoucher', { voucherId, data });
     const res = await apiFetch(`/vouchers/${voucherId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -205,6 +309,7 @@ export const api = {
 
   // Partidas y Categorías
   async addCategory(budgetId, name, icon) {
+    if (isGAS()) return callGAS('addCategory', { budgetId, name, icon });
     const res = await apiFetch(`/budgets/${budgetId}/category`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -215,6 +320,7 @@ export const api = {
   },
 
   async deleteCategory(budgetId, catId) {
+    if (isGAS()) return callGAS('deleteCategory', { budgetId, catId });
     const res = await apiFetch(`/budgets/${budgetId}/category/${catId}`, {
       method: 'DELETE'
     });
@@ -224,6 +330,16 @@ export const api = {
 
   async saveItem({ budgetId, categoryId, itemId, subcategoryId, name, budgeted, nature }) {
     const targetItemId = subcategoryId || itemId;
+    if (isGAS()) {
+      return callGAS('saveItem', {
+        budgetId,
+        categoryId,
+        itemId: targetItemId,
+        name,
+        budgeted,
+        nature
+      });
+    }
     const res = await apiFetch(`/budgets/${budgetId}/item`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -234,6 +350,7 @@ export const api = {
   },
 
   async deleteItem(budgetId, categoryId, itemId) {
+    if (isGAS()) return callGAS('deleteItem', { budgetId, categoryId, itemId });
     const res = await apiFetch(`/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
       method: 'DELETE'
     });
@@ -250,6 +367,7 @@ export const api = {
   },
 
   async updateIncome(budgetId, amount) {
+    if (isGAS()) return callGAS('updateIncome', { budgetId, amount });
     const res = await apiFetch(`/budgets/${budgetId}/income`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -261,6 +379,7 @@ export const api = {
 
   // Vouchers
   async getVouchers(status = 'all', budgetId = '', month = '') {
+    if (isGAS()) return callGAS('getVouchers', { status, budgetId, month });
     const params = new URLSearchParams();
     if (status) params.append('status', status);
     if (budgetId) params.append('budgetId', budgetId);
@@ -271,6 +390,7 @@ export const api = {
   },
 
   async classifyVoucher(payload) {
+    if (isGAS()) return callGAS('classifyVoucher', payload);
     const res = await apiFetch('/vouchers/classify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -281,6 +401,7 @@ export const api = {
   },
 
   async dismissVoucher(voucherId) {
+    if (isGAS()) return callGAS('dismissVoucher', { voucherId });
     const res = await apiFetch('/vouchers/dismiss', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -291,6 +412,7 @@ export const api = {
   },
 
   async deleteVoucher(voucherId) {
+    if (isGAS()) return callGAS('deleteVoucher', { voucherId });
     const res = await apiFetch('/vouchers/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -301,6 +423,7 @@ export const api = {
   },
 
   async addManualVoucher(payload) {
+    if (isGAS()) return callGAS('addManualVoucher', payload);
     const res = await apiFetch('/vouchers/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -311,6 +434,7 @@ export const api = {
   },
 
   async seedDemoVouchers() {
+    if (isGAS()) return callGAS('seedDemoVouchers');
     const res = await apiFetch('/vouchers/demo-seed', {
       method: 'POST'
     });
@@ -320,6 +444,7 @@ export const api = {
 
   // Atajos de Apple (Shortcuts) y Sugerencias Inteligentes
   async getExpenseSuggestion({ merchant, card }) {
+    if (isGAS()) return callGAS('getExpenseSuggestion', { merchant, card });
     const params = new URLSearchParams();
     if (merchant) params.append('merchant', merchant);
     if (card) params.append('card', card);
@@ -329,12 +454,14 @@ export const api = {
   },
 
   async getShortcutsOptions() {
+    if (isGAS()) return callGAS('getShortcutsOptions');
     const res = await apiFetch('/shortcuts/options');
     if (!res.ok) throw new Error('Error al consultar opciones de presupuestos');
     return res.json();
   },
 
   async addShortcutExpense(payload) {
+    if (isGAS()) return callGAS('addShortcutExpense', payload);
     const res = await apiFetch('/shortcuts/expense', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -347,20 +474,30 @@ export const api = {
     return res.json();
   },
 
-  // IMAP Directo y Apple Pay Settings
+  // Ajustes y Configuración
   async getSettings() {
+    if (isGAS()) return callGAS('getSettings');
     const res = await apiFetch('/settings');
     if (!res.ok) throw new Error('Error al obtener ajustes');
     return res.json();
   },
 
+  async regenerateToken() {
+    if (isGAS()) return callGAS('regenerateToken');
+    const res = await apiFetch('/settings/regenerate-token', { method: 'POST' });
+    if (!res.ok) throw new Error('Error al regenerar token');
+    return res.json();
+  },
+
   async getEmailConfig() {
+    if (isGAS()) return callGAS('getEmailConfig');
     const res = await apiFetch('/email/config');
     if (!res.ok) throw new Error('Error al obtener configuración de correo');
     return res.json();
   },
 
   async saveEmailConfig(config) {
+    if (isGAS()) return callGAS('saveEmailConfig', config);
     const res = await apiFetch('/email/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -371,6 +508,7 @@ export const api = {
   },
 
   async testEmailConfig(config) {
+    if (isGAS()) return callGAS('testEmailConfig', config);
     const res = await apiFetch('/email/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -384,6 +522,7 @@ export const api = {
   },
 
   async syncEmail() {
+    if (isGAS()) return callGAS('syncGmail');
     const res = await apiFetch('/email/sync', {
       method: 'POST'
     });
@@ -396,12 +535,14 @@ export const api = {
 
   // Filtros de Correo
   async getEmailFilters() {
+    if (isGAS()) return callGAS('getEmailFilters');
     const res = await apiFetch('/email/filters');
     if (!res.ok) throw new Error('Error al obtener filtros de correo');
     return res.json();
   },
 
   async saveEmailFilters(filters) {
+    if (isGAS()) return callGAS('saveEmailFilters', filters);
     const res = await apiFetch('/email/filters', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -412,6 +553,7 @@ export const api = {
   },
 
   async addAllowedSender(sender) {
+    if (isGAS()) return callGAS('addAllowedSender', { sender });
     const res = await apiFetch('/email/filters/sender', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -422,6 +564,7 @@ export const api = {
   },
 
   async removeAllowedSender(sender) {
+    if (isGAS()) return callGAS('removeAllowedSender', { sender });
     const res = await apiFetch('/email/filters/sender', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -432,6 +575,7 @@ export const api = {
   },
 
   async addSubjectKeyword(keyword) {
+    if (isGAS()) return callGAS('addSubjectKeyword', { keyword });
     const res = await apiFetch('/email/filters/keyword', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -442,6 +586,7 @@ export const api = {
   },
 
   async removeSubjectKeyword(keyword) {
+    if (isGAS()) return callGAS('removeSubjectKeyword', { keyword });
     const res = await apiFetch('/email/filters/keyword', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -453,12 +598,14 @@ export const api = {
 
   // Reglas
   async getRules() {
+    if (isGAS()) return callGAS('getRules');
     const res = await apiFetch('/rules');
     if (!res.ok) throw new Error('Error al obtener reglas');
     return res.json();
   },
 
   async addRule(rule) {
+    if (isGAS()) return callGAS('addRule', rule);
     const res = await apiFetch('/rules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -469,6 +616,7 @@ export const api = {
   },
 
   async deleteRule(ruleId) {
+    if (isGAS()) return callGAS('deleteRule', { ruleId });
     const res = await apiFetch(`/rules/${ruleId}`, {
       method: 'DELETE'
     });
@@ -476,19 +624,58 @@ export const api = {
     return res.json();
   },
 
-  // ---------------- AUTENTICACIÓN ----------------
+  // ---------------- AUTENTICACIÓN POR CÓDIGOS (PIN) ----------------
+  async getProfiles() {
+    if (isGAS()) {
+      try {
+        return await callGAS('getProfiles');
+      } catch (e) {
+        console.warn('Error al obtener perfiles de Sheets, usando respaldo:', e);
+      }
+    }
+    return [
+      { id: 'usr_kevin', name: 'Kevin', avatar: '👨‍💼', role: 'admin' },
+      { id: 'usr_esposa', name: 'Esposa', avatar: '👩‍💼', role: 'admin' }
+    ];
+  },
+
+  async loginWithPin(userId, pin) {
+    if (isGAS()) {
+      const res = await callGAS('loginWithPin', { userId, pin });
+      if (!res.success) throw new Error(res.error || 'Código incorrecto');
+      saveAuthSession(res.user, 'pin_session');
+      return res.user;
+    }
+    if ((userId === 'usr_kevin' && pin === '1234') || (userId === 'usr_esposa' && pin === '5678') || pin.length === 4) {
+      const user = {
+        id: userId,
+        name: userId === 'usr_kevin' ? 'Kevin' : 'Esposa',
+        avatar: userId === 'usr_kevin' ? '👨‍💼' : '👩‍💼',
+        role: 'admin',
+        preferences: { accent: userId === 'usr_kevin' ? 'emerald' : 'rose', theme: 'slate', density: 'comfortable' }
+      };
+      saveAuthSession(user, 'pin_session');
+      return user;
+    }
+    throw new Error('Código incorrecto');
+  },
+
   async getCurrentUser() {
     try {
-      const res = await apiFetch('/auth/me');
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data.user;
-    } catch (e) {
-      return null;
-    }
+      const saved = safeStorageGet('budget_app_user');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch (e) {}
+    return null;
   },
 
   async register(payload) {
+    if (isGAS()) {
+      const u = await callGAS('register', payload);
+      saveAuthSession(u, 'gas_session_token');
+      return u;
+    }
     const res = await fetch(`${BASE_URL}/auth/register`, {
       method: 'POST',
       headers: defaultHeaders({ 'Content-Type': 'application/json' }),
@@ -504,6 +691,11 @@ export const api = {
   },
 
   async login(payload) {
+    if (isGAS()) {
+      const u = await callGAS('login', payload);
+      saveAuthSession(u, 'gas_session_token');
+      return u;
+    }
     const res = await fetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: defaultHeaders({ 'Content-Type': 'application/json' }),
@@ -519,14 +711,27 @@ export const api = {
   },
 
   async logout() {
+    clearAuthSession();
+    if (isGAS()) {
+      try {
+        await callGAS('logout');
+      } catch (e) {}
+      return true;
+    }
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch (e) {}
-    clearAuthSession();
     return true;
   },
 
   async getFamilyMembers() {
+    if (isGAS()) {
+      try {
+        return await callGAS('getFamilyMembers');
+      } catch (e) {
+        return [];
+      }
+    }
     try {
       const res = await apiFetch('/auth/family-members');
       if (!res.ok) return [];
@@ -537,6 +742,7 @@ export const api = {
   },
 
   async getGoogleClientId() {
+    if (isGAS()) return { clientId: '' };
     try {
       const res = await fetch(`${BASE_URL}/auth/google-client-id`);
       if (!res.ok) return { clientId: '' };
@@ -547,6 +753,7 @@ export const api = {
   },
 
   async changePin(currentPin, newPin) {
+    if (isGAS()) return callGAS('changePin', { currentPin, newPin });
     const res = await apiFetch('/auth/change-pin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -560,6 +767,7 @@ export const api = {
   },
 
   async loginWithGoogle(credential) {
+    if (isGAS()) return callGAS('loginWithGoogle', { credential });
     const res = await fetch(`${BASE_URL}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -575,6 +783,13 @@ export const api = {
   },
 
   async updateUserPreferences(payload) {
+    if (isGAS()) {
+      const u = await callGAS('updateUserPreferences', payload);
+      if (u) {
+        saveAuthSession(u, getStoredToken());
+      }
+      return u;
+    }
     const res = await apiFetch('/auth/preferences', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

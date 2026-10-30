@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../services/api';
 import { 
   Smartphone, 
   Copy, 
@@ -66,18 +67,10 @@ export function ConnectSourcesModal({
     if (!window.confirm('¿Deseas generar un nuevo token privado? Si lo haces, deberás actualizar la URL en los Atajos de tu celular.')) return;
     setIsRegenerating(true);
     try {
-      const token = localStorage.getItem('budget_app_token') || '';
-      const userRaw = localStorage.getItem('budget_app_user');
-      const userId = userRaw ? (JSON.parse(userRaw)?.id || '') : '';
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (userId) headers['x-user-id'] = userId;
-
-      const res = await fetch('/api/settings/regenerate-token', { method: 'POST', headers });
-      const data = await res.json();
-      if (data.applePayWebhookToken) {
+      const data = await api.regenerateToken();
+      if (data && data.applePayWebhookToken) {
         setCurrentToken(data.applePayWebhookToken);
-      } else if (data.error) {
+      } else if (data && data.error) {
         alert('Error: ' + data.error);
       }
     } catch (e) {
@@ -149,13 +142,8 @@ export function ConnectSourcesModal({
                 onClick={async () => {
                   setIsRegenerating(true);
                   try {
-                    const token = localStorage.getItem('session_token');
-                    const res = await fetch('/api/settings/apple-pay-token', {
-                      method: 'POST',
-                      headers: { 'Authorization': "Bearer " + token }
-                    });
-                    const data = await res.json();
-                    if (data.success) {
+                    const data = await api.regenerateToken();
+                    if (data && data.applePayWebhookToken) {
                       setCurrentToken(data.applePayWebhookToken);
                     }
                   } finally {
@@ -510,8 +498,7 @@ export function ConnectSourcesModal({
                       setIsSimulating(true);
                       setSimFeedback(null);
                       try {
-                        const res = await fetch(`/api/shortcuts/suggest?token=${currentToken || settings?.applePayWebhookToken || ''}&merchant=${encodeURIComponent(simMerchant)}&card=${encodeURIComponent(simCard)}`);
-                        const data = await res.json();
+                        const data = await api.getExpenseSuggestion({ merchant: simMerchant, card: simCard });
                         setSimFeedback(data);
                       } catch (err) {
                         setSimFeedback({ error: err.message });
@@ -531,18 +518,13 @@ export function ConnectSourcesModal({
                       setIsSimulating(true);
                       setSimFeedback(null);
                       try {
-                        const res = await fetch(`/api/shortcuts/expense?token=${currentToken || settings?.applePayWebhookToken || ''}`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            merchant: simMerchant,
-                            card: simCard,
-                            amount: Number(simAmount) || 1000,
-                            currency: 'CRC',
-                            autoClassify: true
-                          })
+                        const data = await api.addShortcutExpense({
+                          merchant: simMerchant,
+                          card: simCard,
+                          amount: Number(simAmount) || 1000,
+                          currency: 'CRC',
+                          autoClassify: true
                         });
-                        const data = await res.json();
                         setSimFeedback(data);
                       } catch (err) {
                         setSimFeedback({ error: err.message });

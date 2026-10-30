@@ -3,6 +3,15 @@
    Featuring: Dynamic Accent Palettes, OLED Themes & 100% Mobile
    ========================================================= */
 
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
 :root {
   /* Default Theme: Refined Slate Dark */
   --bg-main: #090d16;

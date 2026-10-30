@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { api } from './services/api';
+import { api, isGAS, safeStorageGet } from './services/api';
 import { Navbar } from './components/Navbar';
 import { BudgetStoriesBar } from './components/BudgetStoriesBar';
 import { BudgetTabs } from './components/BudgetTabs';
@@ -51,16 +51,15 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [prevMonthBudgets, setPrevMonthBudgets] = useState([]);
 
-  // Estado de Autenticación de Usuario (Gmail)
+  // Estado de Autenticación de Usuario (PIN Familiar)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem('budget_app_user');
+      const saved = safeStorageGet('budget_app_user');
       return saved ? JSON.parse(saved) : null;
     } catch (e) {
       return null;
     }
   });
-  const [authChecking, setAuthChecking] = useState(true);
 
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
@@ -115,53 +114,13 @@ export function App() {
   }, [currentMonth]);
 
   useEffect(() => {
-    async function checkAuth() {
-      try {
-        const user = await api.getCurrentUser();
-        if (user) {
-          setCurrentUser(user);
-        } else {
-          setCurrentUser(null);
-        }
-      } catch (err) {
-        console.warn('Error verificando usuario activo:', err);
-        setCurrentUser(null);
-      } finally {
-        setAuthChecking(false);
-      }
-    }
-    checkAuth();
-
     const handleExpired = () => {
       setCurrentUser(null);
     };
     window.addEventListener('auth:expired', handleExpired);
-    return () => window.removeEventListener('auth:expired', handleExpired);
-  }, []);
-
-  // Detección de parámetros de URL desde Atajos de Apple (iOS Shortcuts)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const searchParams = new URLSearchParams(window.location.search);
-    const hasShortcutTrigger = 
-      searchParams.get('shortcut') || 
-      searchParams.get('addExpense') || 
-      searchParams.get('nuevoGasto') || 
-      searchParams.get('amount') || 
-      searchParams.get('monto') || 
-      searchParams.get('merchant') || 
-      searchParams.get('comercio');
-
-    if (hasShortcutTrigger) {
-      setInitialExpenseData({
-        amount: searchParams.get('amount') || searchParams.get('monto') || '',
-        merchant: searchParams.get('merchant') || searchParams.get('comercio') || '',
-        card: searchParams.get('card') || searchParams.get('tarjeta') || '',
-        currency: searchParams.get('currency') || searchParams.get('moneda') || ''
-      });
-      setShowAddExpenseModal(true);
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
+    return () => {
+      window.removeEventListener('auth:expired', handleExpired);
+    };
   }, []);
 
   useEffect(() => {
@@ -170,14 +129,16 @@ export function App() {
     }
   }, [loadData, currentUser]);
 
-  // Sincronización en tiempo real: sondeo periódico cada 7s cuando la pestaña está visible
+  // Sincronización en tiempo real: sondeo adaptativo (cada 45s en Apps Script para cuidar cuotas de Google, cada 7s en local)
   useEffect(() => {
     if (!currentUser) return;
+    const isGAS = typeof window !== 'undefined' && Boolean(window.google && window.google.script && window.google.script.run);
+    const pollInterval = isGAS ? 45000 : 7000;
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
         loadData();
       }
-    }, 7000);
+    }, pollInterval);
     return () => clearInterval(interval);
   }, [currentUser, loadData]);
 
@@ -202,6 +163,7 @@ export function App() {
   };
 
   const handleSwitchUser = () => {
+    api.logout();
     setCurrentUser(null);
   };
 
@@ -413,15 +375,7 @@ export function App() {
     setRules(updated);
   };
 
-  if (authChecking) {
-    return (
-      <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-emerald)' }}>
-        <Loader2 className="animate-spin" size={40} />
-      </div>
-    );
-  }
-
-  // Si no está autenticado, mostrar pantalla de Login con Gmail
+  // Si no está autenticado, mostrar pantalla de selección de Perfil y PIN
   if (!currentUser) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }

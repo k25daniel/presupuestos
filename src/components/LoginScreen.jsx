@@ -1,85 +1,101 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
+import { Wallet, Lock, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 
+const DEFAULT_PROFILES = [
+  { id: 'usr_kevin', name: 'Kevin', avatar: '👨‍💼', role: 'admin', defaultPin: '1234' },
+  { id: 'usr_esposa', name: 'Esposa', avatar: '👩‍💼', role: 'admin', defaultPin: '5678' }
+];
+
 export function LoginScreen({ onLoginSuccess }) {
-  const [email, setEmail] = useState('');
+  const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
+  const [selectedUser, setSelectedUser] = useState(null);
   const [pin, setPin] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [mode, setMode] = useState('login');
-  const [name, setName] = useState('');
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    let timer;
-    const renderGoogleBtn = () => {
-      if (window.google?.accounts?.id) {
-        window.google.accounts.id.initialize({
-          client_id: '121246232694-i56tvb71ghip0uv791ffvplge16kkl2e.apps.googleusercontent.com',
-          callback: async (response) => {
-            if (!response.credential) return;
-            setIsLoggingIn(true);
-            setErrorMsg('');
-            try {
-              const loggedUser = await api.loginWithGoogle(response.credential);
-              onLoginSuccess(loggedUser);
-            } catch (err) {
-              setErrorMsg(err.message || 'Error al autenticar con Google');
-            } finally {
-              setIsLoggingIn(false);
-            }
-          }
-        });
-
-        const container = document.getElementById('g-signin-btn-container');
-        if (container) {
-          container.innerHTML = '';
-          window.google.accounts.id.renderButton(container, {
-            theme: 'filled_black',
-            size: 'large',
-            width: '100%',
-            text: mode === 'register' ? 'signup_with' : 'signin_with',
-            shape: 'pill'
-          });
+    // Cargar perfiles configurados desde Sheets
+    async function load() {
+      try {
+        const fetched = await api.getProfiles();
+        if (fetched && fetched.length > 0) {
+          setProfiles(fetched);
         }
-      } else {
-        timer = setTimeout(renderGoogleBtn, 300);
+      } catch (e) {
+        // Mantiene perfiles por defecto
+      }
+    }
+    load();
+  }, []);
+
+  // Manejo de teclado físico
+  useEffect(() => {
+    if (!selectedUser || isVerifying || success) return;
+
+    const handleKeyDown = (e) => {
+      if (/^[0-9]$/.test(e.key)) {
+        if (pin.length < 4) {
+          setPin(prev => prev + e.key);
+        }
+      } else if (e.key === 'Backspace') {
+        setPin(prev => prev.slice(0, -1));
+      } else if (e.key === 'Escape') {
+        setSelectedUser(null);
+        setPin('');
+        setErrorMsg('');
       }
     };
 
-    renderGoogleBtn();
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [mode]);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedUser, pin, isVerifying, success]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!email.trim()) {
-      setErrorMsg('Por favor ingresa tu correo');
-      return;
+  // Verificación automática al completar 4 dígitos
+  useEffect(() => {
+    if (pin.length === 4 && selectedUser && !isVerifying) {
+      handlePinSubmit(pin);
     }
-    if (!pin.trim()) {
-      setErrorMsg('Por favor ingresa tu PIN');
-      return;
-    }
+  }, [pin, selectedUser]);
 
-    setIsLoggingIn(true);
+  const handleSelectProfile = (profile) => {
+    setSelectedUser(profile);
+    setPin('');
     setErrorMsg('');
+  };
 
+  const handleKeyPress = (num) => {
+    if (pin.length < 4 && !isVerifying) {
+      setPin(prev => prev + num);
+      setErrorMsg('');
+    }
+  };
+
+  const handleDeleteDigit = () => {
+    setPin(prev => prev.slice(0, -1));
+    setErrorMsg('');
+  };
+
+  const handleClearPin = () => {
+    setPin('');
+    setErrorMsg('');
+  };
+
+  const handlePinSubmit = async (pinToVerify) => {
+    setIsVerifying(true);
+    setErrorMsg('');
     try {
-      let loggedUser;
-      if (mode === 'login') {
-        loggedUser = await api.login({ email: email.trim(), pin: pin.trim() });
-      } else {
-        loggedUser = await api.register({ name: name.trim(), email: email.trim(), pin: pin.trim() });
-      }
-      onLoginSuccess(loggedUser);
+      const user = await api.loginWithPin(selectedUser.id, pinToVerify);
+      setSuccess(true);
+      setTimeout(() => {
+        onLoginSuccess(user);
+      }, 350);
     } catch (err) {
-      setErrorMsg(err.message || 'Error en autenticación');
+      setErrorMsg(err.message || 'Código incorrecto. Intenta de nuevo.');
+      setPin('');
     } finally {
-      setIsLoggingIn(false);
+      setIsVerifying(false);
     }
   };
 
@@ -93,328 +109,297 @@ export function LoginScreen({ onLoginSuccess }) {
       position: 'relative'
     }}>
       <div className="glass-panel" style={{
-        maxWidth: '440px',
+        maxWidth: '420px',
         width: '100%',
-        padding: '38px',
+        padding: '36px 30px',
         borderRadius: 'var(--radius-lg)',
         boxShadow: '0 25px 60px rgba(0,0,0,0.6)',
-        border: '1px solid var(--border-highlight)'
+        border: '1px solid var(--border-highlight)',
+        textAlign: 'center'
       }}>
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-          <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '20px',
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 16px auto',
-            color: 'white',
-            boxShadow: '0 8px 24px rgba(16, 185, 129, 0.35)'
-          }}>
-            <Wallet size={32} strokeWidth={2.5} />
-          </div>
-
-          <h1 style={{
-            fontSize: '1.7rem',
-            fontWeight: 800,
-            letterSpacing: '-0.02em',
-            marginBottom: '6px',
-            color: 'var(--text-primary)'
-          }}>
-            Presupuesto Inteligente
-          </h1>
-
-          <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-            {mode === 'login' 
-              ? 'Inicia sesión para ver y gestionar tus presupuestos familiares.'
-              : 'Crea tu cuenta familiar y empieza a organizar tus finanzas.'}
-          </p>
-        </div>
-
-        {/* Selector de Modo: Iniciar Sesión vs Crear Cuenta */}
+        {/* Encabezado */}
         <div style={{
-          display: 'flex',
-          gap: '6px',
-          background: 'rgba(255, 255, 255, 0.04)',
-          padding: '5px',
-          borderRadius: '12px',
-          marginBottom: '24px',
-          border: '1px solid rgba(255, 255, 255, 0.08)'
-        }}>
-          <button 
-            type="button"
-            style={{
-              flex: 1,
-              padding: '10px 14px',
-              borderRadius: '9px',
-              border: 'none',
-              background: mode === 'login' ? 'var(--accent-emerald)' : 'transparent',
-              color: mode === 'login' ? '#ffffff' : 'var(--text-secondary)',
-              fontWeight: mode === 'login' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: mode === 'login' ? '0 4px 12px rgba(16, 185, 129, 0.3)' : 'none'
-            }}
-            onClick={() => { setMode('login'); setErrorMsg(''); }}
-          >
-            Iniciar Sesión
-          </button>
-          <button 
-            type="button"
-            style={{
-              flex: 1,
-              padding: '10px 14px',
-              borderRadius: '9px',
-              border: 'none',
-              background: mode === 'register' ? 'var(--accent-emerald)' : 'transparent',
-              color: mode === 'register' ? '#ffffff' : 'var(--text-secondary)',
-              fontWeight: mode === 'register' ? 700 : 500,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: mode === 'register' ? '0 4px 12px rgba(16, 185, 129, 0.3)' : 'none'
-            }}
-            onClick={() => { setMode('register'); setErrorMsg(''); }}
-          >
-            Crear Cuenta
-          </button>
-        </div>
-
-        {/* Botón de Google Sign-In adaptado al modo */}
-        <div style={{ marginBottom: '22px' }}>
-          <div 
-            id="g-signin-btn-container" 
-            style={{ 
-              width: '100%', 
-              minHeight: '44px', 
-              display: 'flex', 
-              justifyContent: 'center' 
-            }}
-          />
-          <div style={{
-            textAlign: 'center',
-            fontSize: '0.76rem',
-            marginTop: '8px',
-            color: mode === 'register' ? 'var(--accent-emerald)' : 'var(--text-muted)',
-            fontWeight: mode === 'register' ? 600 : 400
-          }}>
-            {mode === 'register' 
-              ? '✨ 1 solo clic con Google: sin contraseñas ni PIN que recordar'
-              : 'Acceso seguro y directo con tu cuenta de Google'}
-          </div>
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            marginTop: '18px',
-            color: 'var(--text-muted)',
-            fontSize: '0.8rem'
-          }}>
-            <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
-            <span>{mode === 'register' ? 'o regístrate con correo y PIN' : 'o ingresa con correo y PIN'}</span>
-            <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.1)' }} />
-          </div>
-        </div>
-
-        {/* Mensaje de Error */}
-
-        {errorMsg && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '12px 16px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'rgba(244, 63, 94, 0.15)',
-            border: '1px solid rgba(244, 63, 94, 0.3)',
-            color: '#fb7185',
-            fontSize: '0.85rem',
-            marginBottom: '20px'
-          }}>
-            <AlertCircle size={18} style={{ flexShrink: 0 }} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {/* Formulario de Login Seguro */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          
-          {/* Nombre (solo en registro) */}
-          {mode === 'register' && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Nombre</label>
-              <input type="text" className="input-field" placeholder="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} required style={{ width: '100%', height: '46px', paddingLeft: '14px' }} />
-            </div>
-          )}
-
-          {/* Correo */}
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              color: 'var(--text-secondary)',
-              marginBottom: '6px'
-            }}>
-              Correo Electrónico (Gmail)
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Mail size={18} style={{
-                position: 'absolute',
-                left: '14px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)'
-              }} />
-              <input
-                type="email"
-                className="input-field"
-                placeholder="tu-correo@gmail.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-                style={{
-                  width: '100%',
-                  paddingLeft: '42px',
-                  paddingRight: '14px',
-                  height: '46px',
-                  fontSize: '0.92rem'
-                }}
-              />
-            </div>
-          </div>
-
-          {/* PIN o Contraseña */}
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              color: 'var(--text-secondary)',
-              marginBottom: '6px'
-            }}>
-              PIN o Contraseña de Seguridad
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Lock size={18} style={{
-                position: 'absolute',
-                left: '14px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--text-muted)'
-              }} />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                className="input-field"
-                placeholder="Ingresa tu PIN o clave"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                autoComplete="current-password"
-                required
-                style={{
-                  width: '100%',
-                  paddingLeft: '42px',
-                  paddingRight: '42px',
-                  height: '46px',
-                  fontSize: '0.92rem'
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                tabIndex={-1}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
-
-          {/* Botón Iniciar Sesión / Registrarse */}
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={isLoggingIn}
-            style={{
-              marginTop: '8px',
-              height: '48px',
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              borderRadius: 'var(--radius-md)',
-              boxShadow: '0 4px 16px rgba(16, 185, 129, 0.35)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px'
-            }}
-          >
-            <span>{isLoggingIn ? 'Verificando...' : (mode === 'login' ? 'Iniciar Sesión' : 'Crear mi cuenta')}</span>
-            {!isLoggingIn && <ArrowRight size={18} />}
-          </button>
-
-          {/* Enlace para alternar entre Login y Registro */}
-          <div style={{ textAlign: 'center', marginTop: '4px' }}>
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === 'login' ? 'register' : 'login');
-                setErrorMsg('');
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                fontSize: '0.84rem',
-                cursor: 'pointer',
-                padding: '4px 8px',
-                textDecoration: 'underline',
-                textUnderlineOffset: '3px'
-              }}
-            >
-              {mode === 'login' 
-                ? '¿No tienes cuenta? Crear una cuenta' 
-                : '¿Ya tienes cuenta? Iniciar Sesión'}
-            </button>
-          </div>
-        </form>
-
-        {/* Seguridad */}
-        <div style={{
-          marginTop: '26px',
-          padding: '12px 14px',
-          borderRadius: 'var(--radius-sm)',
-          background: 'rgba(255,255,255,0.02)',
-          border: '1px solid rgba(255,255,255,0.05)',
+          width: '60px',
+          height: '60px',
+          borderRadius: '20px',
+          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
           display: 'flex',
           alignItems: 'center',
-          gap: '10px',
-          fontSize: '0.76rem',
-          color: 'var(--text-muted)',
-          lineHeight: 1.4
+          justifyContent: 'center',
+          margin: '0 auto 16px auto',
+          color: '#ffffff',
+          boxShadow: '0 8px 24px rgba(16, 185, 129, 0.35)'
         }}>
-          <ShieldCheck size={20} style={{ color: 'var(--accent-emerald)', flexShrink: 0 }} />
-          <span>
-            <strong>Acceso Restringido</strong>: Solo los correos familiares autorizados con su PIN correspondiente pueden ver los presupuestos y comprobantes.
-          </span>
+          <Wallet size={30} strokeWidth={2.5} />
         </div>
+
+        <h1 style={{
+          fontSize: '1.55rem',
+          fontWeight: 800,
+          letterSpacing: '-0.02em',
+          marginBottom: '6px',
+          color: 'var(--text-primary)'
+        }}>
+          Presupuesto Inteligente
+        </h1>
+
+        {!selectedUser ? (
+          /* PASO 1: Selección de Perfil */
+          <div>
+            <p style={{
+              fontSize: '0.88rem',
+              color: 'var(--text-secondary)',
+              marginBottom: '26px'
+            }}>
+              ¿Quién va a usar el presupuesto?
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {profiles.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleSelectProfile(p)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px 20px',
+                    borderRadius: '16px',
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                    textAlign: 'left'
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.background = 'rgba(16, 185, 129, 0.12)';
+                    e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
+                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+                    e.currentTarget.style.transform = 'translateY(0)';
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <div style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '14px',
+                      background: p.id === 'usr_kevin' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(244, 63, 94, 0.2)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.6rem'
+                    }}>
+                      {p.avatar || (p.id === 'usr_kevin' ? '👨‍💼' : '👩‍💼')}
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                        {p.name}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Toca para ingresar con código
+                      </div>
+                    </div>
+                  </div>
+
+                  <Lock size={18} style={{ color: 'var(--text-muted)' }} />
+                </button>
+              ))}
+            </div>
+
+            <div style={{
+              marginTop: '28px',
+              padding: '10px 14px',
+              borderRadius: '10px',
+              background: 'rgba(255, 255, 255, 0.02)',
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)'
+            }}>
+              🔒 Tu sesión se mantendrá activa automáticamente en este dispositivo.
+            </div>
+          </div>
+        ) : (
+          /* PASO 2: Ingreso de Código (PIN) */
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '8px' }}>
+              <span style={{ fontSize: '1.8rem' }}>{selectedUser.avatar || '👤'}</span>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                {selectedUser.name}
+              </h2>
+            </div>
+
+            <p style={{
+              fontSize: '0.84rem',
+              color: 'var(--text-secondary)',
+              marginBottom: '20px'
+            }}>
+              Ingresa tu código de 4 dígitos
+            </p>
+
+            {/* Círculos del PIN */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: '14px',
+              marginBottom: '22px'
+            }}>
+              {[0, 1, 2, 3].map(idx => (
+                <div
+                  key={idx}
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    background: idx < pin.length
+                      ? (success ? '#10b981' : 'var(--accent-color)')
+                      : 'rgba(255, 255, 255, 0.12)',
+                    border: '2px solid ' + (idx < pin.length ? 'var(--accent-color)' : 'rgba(255, 255, 255, 0.25)'),
+                    boxShadow: idx < pin.length ? '0 0 12px var(--accent-color)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                />
+              ))}
+            </div>
+
+            {errorMsg && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#fca5a5',
+                fontSize: '0.82rem',
+                marginBottom: '16px'
+              }}>
+                <AlertCircle size={15} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* Teclado Numérico */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '12px',
+              maxWidth: '280px',
+              margin: '0 auto 18px auto'
+            }}>
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(num => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => handleKeyPress(num)}
+                  disabled={isVerifying}
+                  style={{
+                    height: '56px',
+                    borderRadius: '16px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: '#ffffff',
+                    fontSize: '1.35rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    transition: 'all 0.12s ease'
+                  }}
+                  onMouseDown={e => { e.currentTarget.style.background = 'rgba(16, 185, 129, 0.25)'; }}
+                  onMouseUp={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; }}
+                >
+                  {num}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={handleClearPin}
+                disabled={isVerifying}
+                style={{
+                  height: '56px',
+                  borderRadius: '16px',
+                  background: 'transparent',
+                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                C
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleKeyPress('0')}
+                disabled={isVerifying}
+                style={{
+                  height: '56px',
+                  borderRadius: '16px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#ffffff',
+                  fontSize: '1.35rem',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                0
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDeleteDigit}
+                disabled={isVerifying}
+                style={{
+                  height: '56px',
+                  borderRadius: '16px',
+                  background: 'transparent',
+                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  color: 'var(--text-secondary)',
+                  fontSize: '1.1rem',
+                  cursor: 'pointer'
+                }}
+              >
+                ⌫
+              </button>
+            </div>
+
+            {/* Botón para cambiar de perfil */}
+            <button
+              type="button"
+              onClick={() => { setSelectedUser(null); setPin(''); setErrorMsg(''); }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+                padding: '6px 12px'
+              }}
+            >
+              <ArrowLeft size={14} />
+              <span>Cambiar de usuario</span>
+            </button>
+
+            <div style={{
+              marginTop: '16px',
+              fontSize: '0.74rem',
+              color: 'var(--text-muted)'
+            }}>
+              Código inicial: <strong>1234</strong> (Kevin) &bull; <strong>5678</strong> (Esposa)
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

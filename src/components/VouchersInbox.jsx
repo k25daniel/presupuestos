@@ -12,7 +12,6 @@ import {
   Smartphone,
   Tag
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 export function VouchersInbox({
   vouchers = [],
@@ -80,16 +79,7 @@ export function VouchersInbox({
         ruleKeyword: form.ruleKeyword
       });
 
-      try {
-        confetti({
-          particleCount: 40,
-          spread: 60,
-          origin: { y: 0.8 },
-          colors: ['#10b981', '#34d399', '#6366f1']
-        });
-      } catch (e) {
-        // Fallback
-      }
+
     } catch (err) {
       alert('Error al clasificar: ' + err.message);
     }
