@@ -179,8 +179,14 @@ export function App() {
     setIsLoading(true);
     try {
       const created = await api.createBudget(payload);
+      if (created && created.id) {
+        setActiveBudgetId(created.id);
+        await api.setActiveBudget(created.id).catch(console.error);
+      }
       await loadData();
-      setActiveBudgetId(created.id);
+      if (created && created.id) {
+        setActiveBudgetId(created.id);
+      }
     } catch (err) {
       alert('Error creando presupuesto: ' + err.message);
     } finally {

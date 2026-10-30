@@ -150,8 +150,14 @@ function handleClientRequest(action, payload) {
       const rawBudgets = SheetsDB.getBudgetsByMonth(month, userId);
       const allVouchers = SheetsDB.getAllVouchers();
       const settings = SheetsDB.getSettings();
-      const enriched = rawBudgets.map(b => computeEnrichedBudget(b, userId, allVouchers, settings));
-      const activeId = SheetsDB.getActiveBudgetId(userId);
+      const enriched = rawBudgets.map(b => computeEnrichedBudget(b, userId, allVouchers, settings)).filter(Boolean);
+      let activeId = SheetsDB.getActiveBudgetId(userId);
+      if (!activeId || !enriched.some(b => b.id === activeId)) {
+        activeId = enriched[0] ? enriched[0].id : null;
+        if (activeId) {
+          SheetsDB.setActiveBudgetId(userId, activeId);
+        }
+      }
       return {
         activeBudgetId: activeId,
         budgets: enriched
@@ -168,26 +174,43 @@ function handleClientRequest(action, payload) {
 
     case 'setActiveBudget': {
       SheetsDB.setActiveBudgetId(userId, payload.budgetId);
+      SheetsDB.setActiveBudgetId('usr_kevin', payload.budgetId);
+      SheetsDB.setActiveBudgetId('usr_esposa', payload.budgetId);
       return { success: true, activeBudgetId: payload.budgetId };
     }
 
     case 'createBudget': {
+      let categories = payload.categories;
+      if (!Array.isArray(categories) || categories.length === 0) {
+        categories = getCategoriesByTemplate(payload.template, payload.currency);
+      }
+
+      const budgetMonth = payload.month ? SheetsDB.normalizeMonth(payload.month) : 'none';
+
       const newBudget = {
         id: 'bgt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
         name: payload.name || 'Nuevo Presupuesto',
-        month: payload.month || 'none',
+        month: budgetMonth,
         currency: payload.currency || 'CRC',
         icon: payload.icon || 'Folder',
         incomeEstimate: Number(payload.incomeEstimate) || 0,
         nature: payload.nature || 'esencial',
         isMain: Boolean(payload.isMain),
-        categories: payload.categories || [],
-        shares: [],
+        categories: categories,
+        shares: [
+          { userId: 'usr_kevin', role: 'admin' },
+          { userId: 'usr_esposa', role: 'admin' }
+        ],
         userId: userId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
       SheetsDB.saveBudget(newBudget);
+      // Asignar inmediatamente este presupuesto como el activo
+      SheetsDB.setActiveBudgetId(userId, newBudget.id);
+      SheetsDB.setActiveBudgetId('usr_kevin', newBudget.id);
+      SheetsDB.setActiveBudgetId('usr_esposa', newBudget.id);
+
       const allVouchers = SheetsDB.getAllVouchers();
       const settings = SheetsDB.getSettings();
       return computeEnrichedBudget(newBudget, userId, allVouchers, settings);
@@ -540,6 +563,129 @@ function handleClientRequest(action, payload) {
 }
 
 /**
+ * Plantillas predeterminadas de categorías para presupuestos nuevos
+ */
+function getCategoriesByTemplate(template, currency) {
+  const isUSD = currency === 'USD';
+  const mult = isUSD ? (1 / 515) : 1;
+  const round = (val) => isUSD ? Math.round(val * mult) : Math.round(val);
+
+  switch (template) {
+    case 'hogar':
+      return [
+        {
+          id: 'cat_alimentacion',
+          name: 'Alimentación y Supermercado',
+          icon: 'ShoppingCart',
+          items: [
+            { id: 'it_super', name: 'Supermercado Mensual', budgeted: round(350000) },
+            { id: 'it_feria', name: 'Feria del Agricultor', budgeted: round(60000) },
+            { id: 'it_rest', name: 'Restaurantes y Salidas', budgeted: round(80000) }
+          ]
+        },
+        {
+          id: 'cat_servicios',
+          name: 'Servicios Básicos del Hogar',
+          icon: 'Home',
+          items: [
+            { id: 'it_luz', name: 'Electricidad (CNFL / ICE)', budgeted: round(45000) },
+            { id: 'it_agua', name: 'Agua potable (AyA)', budgeted: round(18000) },
+            { id: 'it_net', name: 'Internet y Cable', budgeted: round(35000) },
+            { id: 'it_tel', name: 'Telefonía Celular', budgeted: round(25000) }
+          ]
+        },
+        {
+          id: 'cat_transporte',
+          name: 'Transporte y Vehículo',
+          icon: 'Car',
+          items: [
+            { id: 'it_gas', name: 'Combustible', budgeted: round(100000) },
+            { id: 'it_peajes', name: 'Peajes / Quickpass', budgeted: round(15000) },
+            { id: 'it_mant', name: 'Mantenimiento / Lavado', budgeted: round(25000) }
+          ]
+        },
+        {
+          id: 'cat_ahorro',
+          name: 'Ahorro y Metas Familiares',
+          icon: 'PiggyBank',
+          items: [
+            { id: 'it_fondo', name: 'Fondo de Emergencia', budgeted: round(150000) },
+            { id: 'it_meta', name: 'Meta Vacaciones', budgeted: round(75000) }
+          ]
+        }
+      ];
+
+    case 'viaje':
+      return [
+        {
+          id: 'cat_vuelo_hotel',
+          name: 'Transporte y Hospedaje',
+          icon: 'Plane',
+          items: [
+            { id: 'it_vuelos', name: 'Boletos de Avión / Bus', budgeted: round(300000) },
+            { id: 'it_hotel', name: 'Hotel / Airbnb', budgeted: round(250000) },
+            { id: 'it_traslados', name: 'Taxis / Uber / Alquiler', budgeted: round(80000) }
+          ]
+        },
+        {
+          id: 'cat_comidas_viaje',
+          name: 'Comidas y Bebidas',
+          icon: 'Utensils',
+          items: [
+            { id: 'it_comidas', name: 'Almuerzos y Cenas', budgeted: round(150000) },
+            { id: 'it_snacks', name: 'Cafés y Snacks', budgeted: round(40000) }
+          ]
+        },
+        {
+          id: 'cat_actividades',
+          name: 'Tours, Entradas y Compras',
+          icon: 'Gift',
+          items: [
+            { id: 'it_tours', name: 'Tours y Excursiones', budgeted: round(120000) },
+            { id: 'it_recuerdos', name: 'Souvenirs y Compras', budgeted: round(50000) }
+          ]
+        }
+      ];
+
+    case 'personal':
+      return [
+        {
+          id: 'cat_estilo_vida',
+          name: 'Estilo de Vida y Ocio',
+          icon: 'Coffee',
+          items: [
+            { id: 'it_salidas', name: 'Restaurantes y Cafeterías', budgeted: round(75000) },
+            { id: 'it_cine', name: 'Cine y Eventos', budgeted: round(30000) },
+            { id: 'it_streaming', name: 'Suscripciones (Netflix, Spotify)', budgeted: round(20000) }
+          ]
+        },
+        {
+          id: 'cat_cuidado_personal',
+          name: 'Cuidado Personal y Ropa',
+          icon: 'ShoppingBag',
+          items: [
+            { id: 'it_ropa', name: 'Ropa y Calzado', budgeted: round(50000) },
+            { id: 'it_barberia', name: 'Barbería / Salón', budgeted: round(25000) }
+          ]
+        }
+      ];
+
+    case 'empty':
+    default:
+      return [
+        {
+          id: 'cat_general',
+          name: 'Gastos Generales',
+          icon: 'Folder',
+          items: [
+            { id: 'it_general_1', name: 'Varios / Imprevistos', budgeted: round(50000) }
+          ]
+        }
+      ];
+  }
+}
+
+/**
  * Cálculo completo del presupuesto enriquecido con gastos reales y métricas
  */
 function computeEnrichedBudget(budget, userId, allVouchers, settings) {
@@ -557,8 +703,11 @@ function computeEnrichedBudget(budget, userId, allVouchers, settings) {
   let targetMonth = currentCalMonth;
   let isCurrentMonth = true;
 
-  if (budget.month && budget.month !== 'none' && budget.month.includes('-')) {
-    const parts = budget.month.split('-');
+  const normMonth = SheetsDB.normalizeMonth(budget.month);
+  budget.month = normMonth;
+
+  if (normMonth && normMonth !== 'none' && String(normMonth).includes('-')) {
+    const parts = String(normMonth).split('-');
     targetYear = parseInt(parts[0], 10) || currentCalYear;
     targetMonth = parseInt(parts[1], 10) || currentCalMonth;
     isCurrentMonth = (targetYear === currentCalYear && targetMonth === currentCalMonth);

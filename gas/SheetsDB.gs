@@ -109,13 +109,32 @@ const SheetsDB = {
   },
 
   /**
+   * Normaliza cualquier representación de mes (Date, timestamp, string) a formato canónico 'YYYY-MM'.
+   */
+  normalizeMonth(val) {
+    if (!val || val === 'none') return 'none';
+    if (val instanceof Date) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+    const str = String(val).trim();
+    const match = str.match(/^(\d{4})[-/.](\d{1,2})/);
+    if (match) {
+      return `${match[1]}-${String(match[2]).padStart(2, '0')}`;
+    }
+    return str;
+  },
+
+  /**
    * Garantiza que una pestaña específica exista con sus encabezados de forma ultra rápida.
    */
   ensureSheet(ss, name) {
+    if (!ss) ss = this.getSpreadsheet();
     let sheet = ss.getSheetByName(name);
+    const conf = HEADERS_DEF[name];
     if (!sheet) {
       sheet = ss.insertSheet(name);
-      const conf = HEADERS_DEF[name];
       if (conf) {
         sheet.appendRow(conf.headers);
         const headerRange = sheet.getRange(1, 1, 1, conf.headers.length);
@@ -125,6 +144,14 @@ const SheetsDB = {
         headerRange.setHorizontalAlignment('center');
         sheet.setFrozenRows(1);
       }
+    } else if (sheet.getLastRow() === 0 && conf) {
+      sheet.appendRow(conf.headers);
+      const headerRange = sheet.getRange(1, 1, 1, conf.headers.length);
+      headerRange.setFontWeight('bold');
+      headerRange.setFontColor('#ffffff');
+      headerRange.setBackground(conf.color);
+      headerRange.setHorizontalAlignment('center');
+      sheet.setFrozenRows(1);
     }
     return sheet;
   },
@@ -159,8 +186,8 @@ const SheetsDB = {
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
 
-    const headers = data[0];
-    const conf = HEADERS_DEF[tableName] || { jsonCols: [] };
+    const conf = HEADERS_DEF[tableName] || { headers: [], jsonCols: [] };
+    const sheetHeaders = (data[0] || []).map(h => String(h || '').trim());
     const rows = [];
 
     for (let i = 1; i < data.length; i++) {
@@ -171,23 +198,36 @@ const SheetsDB = {
       }
 
       const item = {};
-      for (let j = 0; j < headers.length; j++) {
-        const key = headers[j];
-        let val = row[j];
+      conf.headers.forEach(key => {
+        let colIdx = sheetHeaders.indexOf(key);
+        if (colIdx === -1) {
+          colIdx = conf.headers.indexOf(key);
+        }
+        let val = (colIdx >= 0 && colIdx < row.length) ? row[colIdx] : '';
+
+        // Normalización automática para que nunca falle por conversión de fechas en Sheets
+        if (key === 'month') {
+          val = this.normalizeMonth(val);
+        }
 
         if (conf.jsonCols.includes(key)) {
-          if (typeof val === 'string' && (val.startsWith('{') || val.startsWith('['))) {
-            try {
-              val = JSON.parse(val);
-            } catch (e) {
+          if (Array.isArray(val)) {
+            // Ya es arreglo
+          } else if (typeof val === 'string') {
+            const s = val.trim();
+            if (s.startsWith('{') || s.startsWith('[')) {
+              try { val = JSON.parse(s); } catch (e) { val = []; }
+            } else {
               val = [];
             }
-          } else if (!val) {
+          } else if (typeof val === 'object' && val !== null) {
+            // Ya es objeto deserializado
+          } else {
             val = [];
           }
         }
         item[key] = val;
-      }
+      });
       rows.push(item);
     }
     return rows;
@@ -206,11 +246,14 @@ const SheetsDB = {
     const jsonCols = conf.jsonCols;
 
     const data = sheet.getDataRange().getValues();
+    const sheetHeaders = (data[0] || []).map(h => String(h || '').trim());
     let rowIndex = -1;
 
     // Buscar si ya existe por ID
+    let idIdx = sheetHeaders.indexOf(idCol);
+    if (idIdx === -1) idIdx = headers.indexOf(idCol);
+
     for (let i = 1; i < data.length; i++) {
-      const idIdx = headers.indexOf(idCol);
       if (idIdx !== -1 && String(data[i][idIdx]) === String(item[idCol])) {
         rowIndex = i + 1; // 1-based index in Sheet
         break;
@@ -221,6 +264,10 @@ const SheetsDB = {
       let val = item[key];
       if (jsonCols.includes(key) && typeof val === 'object' && val !== null) {
         return JSON.stringify(val);
+      }
+      if (key === 'month' && val && val !== 'none') {
+        // Forzar formato de texto plano con comilla para que Google Sheets no lo altere a Date
+        return "'" + this.normalizeMonth(val);
       }
       return val !== undefined && val !== null ? val : '';
     });
@@ -387,7 +434,11 @@ const SheetsDB = {
     const all = this.getAllBudgets();
     let filtered = all.filter(b => this.canAccessBudget(b, userId, false));
     if (!monthStr) return filtered;
-    return filtered.filter(b => b.month === monthStr || b.month === 'none');
+    const target = this.normalizeMonth(monthStr);
+    return filtered.filter(b => {
+      const bMonth = this.normalizeMonth(b.month);
+      return bMonth === target || bMonth === 'none';
+    });
   },
 
   getBudgetById(id, userId) {
