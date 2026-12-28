@@ -114,10 +114,10 @@ export function ShareBudgetModal({
           {error && (
             <div style={{
               padding: '10px 14px',
-              backgroundColor: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
+              backgroundColor: 'var(--accent-rose-bg)',
+              border: '1px solid rgba(244, 63, 94, 0.3)',
               borderRadius: 'var(--radius-sm)',
-              color: '#fca5a5',
+              color: 'var(--accent-rose)',
               fontSize: '0.85rem'
             }}>
               ⚠️ {error}
@@ -127,10 +127,10 @@ export function ShareBudgetModal({
           {successMsg && (
             <div style={{
               padding: '10px 14px',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              backgroundColor: 'var(--accent-emerald-bg)',
               border: '1px solid rgba(16, 185, 129, 0.3)',
               borderRadius: 'var(--radius-sm)',
-              color: '#6ee7b7',
+              color: 'var(--accent-emerald)',
               fontSize: '0.85rem',
               display: 'flex',
               alignItems: 'center',
@@ -219,7 +219,7 @@ export function ShareBudgetModal({
                 justifyContent: 'space-between',
                 padding: '10px 14px',
                 borderRadius: 'var(--radius-sm)',
-                background: 'rgba(255, 255, 255, 0.04)',
+                background: 'var(--bg-subtle)',
                 border: '1px solid var(--border-subtle)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -227,8 +227,8 @@ export function ShareBudgetModal({
                     width: '32px',
                     height: '32px',
                     borderRadius: '50%',
-                    background: 'rgba(245, 158, 11, 0.18)',
-                    color: '#fbbf24',
+                    background: 'var(--accent-amber-bg)',
+                    color: 'var(--accent-amber)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
@@ -250,8 +250,8 @@ export function ShareBudgetModal({
                   borderRadius: '12px',
                   fontSize: '0.72rem',
                   fontWeight: 700,
-                  backgroundColor: 'rgba(245, 158, 11, 0.15)',
-                  color: '#fbbf24',
+                  backgroundColor: 'var(--accent-amber-bg)',
+                  color: 'var(--accent-amber)',
                   border: '1px solid rgba(245, 158, 11, 0.3)'
                 }}>
                   Propietario
@@ -272,7 +272,7 @@ export function ShareBudgetModal({
                       justifyContent: 'space-between',
                       padding: '10px 14px',
                       borderRadius: 'var(--radius-sm)',
-                      background: 'rgba(255, 255, 255, 0.03)',
+                      background: 'var(--bg-subtle)',
                       border: '1px solid var(--border-subtle)'
                     }}
                   >
@@ -281,7 +281,7 @@ export function ShareBudgetModal({
                         width: '32px',
                         height: '32px',
                         borderRadius: '50%',
-                        background: 'rgba(99, 102, 241, 0.18)',
+                        background: 'var(--accent-indigo-bg)',
                         color: 'var(--accent-indigo)',
                         display: 'flex',
                         alignItems: 'center',
@@ -294,7 +294,7 @@ export function ShareBudgetModal({
                           {memberEmail}
                         </div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--accent-emerald)' }}>
-                          Editor • Puede ver y registrar gastos
+                          Editor • Puede ver y editar el presupuesto
                         </div>
                       </div>
                     </div>

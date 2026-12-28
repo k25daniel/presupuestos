@@ -104,10 +104,11 @@ export function CreateBudgetModal({
               </div>
 
               <div>
-                <label className="form-label">Fondo / Meta Proyectada ({currency === 'USD' ? '$' : '₡'})</label>
+                <label className="form-label">Fondo / Meta Total del Mes ({currency === 'USD' ? '$' : '₡'})</label>
                 <input
                   type="number"
                   className="input-text"
+                  style={{ width: '100%' }}
                   placeholder={currency === 'USD' ? 'ej: 2500' : 'ej: 1200000'}
                   value={incomeEstimate}
                   onChange={(e) => setIncomeEstimate(e.target.value)}
@@ -127,8 +128,8 @@ export function CreateBudgetModal({
                     style={{
                       padding: '8px',
                       borderRadius: 'var(--radius-sm)',
-                      background: selectedIcon === ic.id ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.03)',
-                      border: `1px solid ${selectedIcon === ic.id ? 'var(--accent-emerald)' : 'var(--border-subtle)'}`,
+                      background: selectedIcon === ic.id ? 'var(--accent-bg)' : 'var(--bg-subtle)',
+                      border: `1px solid ${selectedIcon === ic.id ? 'var(--accent-color)' : 'var(--border-subtle)'}`,
                       color: 'var(--text-primary)',
                       cursor: 'pointer',
                       display: 'flex',
@@ -163,7 +164,7 @@ export function CreateBudgetModal({
             {/* Jerarquía: Presupuesto Principal vs Secundario */}
             <div 
               style={{
-                background: isMain ? 'rgba(245, 158, 11, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                background: isMain ? 'var(--accent-amber-bg)' : 'var(--bg-subtle)',
                 border: `1px solid ${isMain ? 'rgba(245, 158, 11, 0.4)' : 'var(--border-subtle)'}`,
                 borderRadius: 'var(--radius-sm)',
                 padding: '10px 14px',

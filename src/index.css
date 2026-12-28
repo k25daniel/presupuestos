@@ -19,6 +19,14 @@
   --bg-card-hover: rgba(22, 30, 50, 0.95);
   --bg-input: #111726;
   --bg-glass: rgba(12, 17, 30, 0.72);
+  --bg-subtle: rgba(255, 255, 255, 0.04);
+  --bg-subtle-hover: rgba(255, 255, 255, 0.08);
+  --bg-track: rgba(255, 255, 255, 0.08);
+  --bg-dropdown: #0f172a;
+  --bg-dropdown-item: #172238;
+  --bg-overlay: rgba(0, 0, 0, 0.72);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
   
   --border-subtle: rgba(255, 255, 255, 0.07);
   --border-highlight: rgba(255, 255, 255, 0.14);
@@ -65,8 +73,74 @@
 }
 
 /* =========================================================
-   THEMES: OLED, NAVY, SLATE
+   THEMES: LIGHT, OLED, NAVY, SLATE
    ========================================================= */
+
+/* Modo Claro: Luminoso, limpio y de alto contraste */
+[data-theme="light"] {
+  --bg-main: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-input: #f8fafc;
+  --bg-glass: rgba(255, 255, 255, 0.92);
+  --bg-subtle: rgba(15, 23, 42, 0.04);
+  --bg-subtle-hover: rgba(15, 23, 42, 0.08);
+  --bg-track: rgba(15, 23, 42, 0.09);
+  --bg-dropdown: #ffffff;
+  --bg-dropdown-item: #f8fafc;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.32);
+
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-highlight: rgba(15, 23, 42, 0.18);
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent-emerald: #059669;
+  --accent-emerald-light: #059669;
+  --accent-emerald-bg: rgba(5, 150, 105, 0.1);
+
+  --accent-cyan: #0284c7;
+  --accent-cyan-bg: rgba(2, 132, 199, 0.1);
+
+  --accent-indigo: #4f46e5;
+  --accent-indigo-light: #4f46e5;
+  --accent-indigo-bg: rgba(79, 70, 229, 0.1);
+
+  --accent-amber: #d97706;
+  --accent-amber-bg: rgba(217, 119, 6, 0.1);
+
+  --accent-rose: #e11d48;
+  --accent-rose-bg: rgba(225, 29, 72, 0.1);
+
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"][data-accent="emerald"] {
+  --accent-color: #059669;
+  --accent-color-light: #047857;
+  --accent-bg: rgba(5, 150, 105, 0.1);
+  --accent-border: rgba(5, 150, 105, 0.32);
+  --shadow-glow-accent: 0 4px 14px rgba(5, 150, 105, 0.18);
+}
+
+[data-theme="light"][data-accent="monochrome"] {
+  --accent-color: #0f172a;
+  --accent-color-light: #1e293b;
+  --accent-bg: rgba(15, 23, 42, 0.08);
+  --accent-border: rgba(15, 23, 42, 0.25);
+  --shadow-glow-accent: 0 4px 14px rgba(15, 23, 42, 0.15);
+}
+
+[data-theme="light"][data-accent="monochrome"] .btn-primary {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
 
 /* Modo OLED Puro: Negro absoluto para ahorrar batería en móviles y máxima elegancia */
 [data-theme="oled"] {
@@ -75,6 +149,8 @@
   --bg-card-hover: #121216;
   --bg-input: #101014;
   --bg-glass: rgba(0, 0, 0, 0.88);
+  --bg-dropdown: #09090b;
+  --bg-dropdown-item: #141418;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-highlight: rgba(255, 255, 255, 0.18);
   --shadow-md: 0 8px 30px rgba(0, 0, 0, 0.8);
@@ -87,6 +163,8 @@
   --bg-card-hover: rgba(15, 24, 42, 0.95);
   --bg-input: #0c1322;
   --bg-glass: rgba(8, 13, 24, 0.8);
+  --bg-dropdown: #0a101c;
+  --bg-dropdown-item: #111c32;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-highlight: rgba(255, 255, 255, 0.16);
 }
@@ -188,11 +266,11 @@ body {
   background: var(--bg-main);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--scrollbar-thumb);
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--scrollbar-thumb-hover);
 }
 
 .font-mono {
@@ -297,7 +375,7 @@ body {
 }
 
 .month-nav-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-subtle-hover);
   color: var(--text-primary);
 }
 
@@ -443,7 +521,7 @@ body {
 .progress-track {
   width: 100%;
   height: 5px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-track);
   border-radius: var(--radius-full);
   overflow: hidden;
   margin-top: 4px;
@@ -463,6 +541,7 @@ body {
 /* =========================================================
    BUDGET TABLE & CATEGORIES (Minimalist & Compact)
    ========================================================= */
+.categories-container,
 .budget-table-container {
   display: flex;
   flex-direction: column;
@@ -491,7 +570,8 @@ body {
   gap: 12px;
 }
 
-.category-icon {
+.category-icon,
+.category-icon-box {
   width: 34px;
   height: 34px;
   border-radius: 10px;
@@ -500,6 +580,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .category-name {
@@ -532,16 +613,6 @@ body {
   font-weight: 700;
 }
 
-.stat-pill-subtle-daily {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  opacity: 0.85;
-  margin-top: 1px;
-  line-height: 1.1;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
 /* Item Rows Table */
 .items-list {
   padding: 6px 14px;
@@ -549,7 +620,7 @@ body {
 
 .items-table-header {
   display: grid;
-  grid-template-columns: minmax(180px, 2.2fr) 1.2fr 1.2fr 1.1fr 1fr 40px;
+  grid-template-columns: minmax(200px, 2.6fr) 1.3fr 1.1fr 40px;
   gap: 12px;
   padding: 8px 14px;
   font-size: 0.68rem;
@@ -564,10 +635,10 @@ body {
 
 .item-row {
   display: grid;
-  grid-template-columns: minmax(180px, 2.2fr) 1.2fr 1.2fr 1.1fr 1fr 40px;
+  grid-template-columns: minmax(200px, 2.6fr) 1.3fr 1.1fr 40px;
   align-items: center;
   padding: var(--item-padding);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--border-subtle);
   gap: 12px;
   transition: background 0.15s ease;
   border-radius: var(--radius-sm);
@@ -584,7 +655,7 @@ body {
 }
 
 .item-row:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-subtle);
 }
 
 .item-name-cell {
@@ -644,16 +715,6 @@ body {
   color: var(--accent-rose);
 }
 
-.item-daily-subtle {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  opacity: 0.8;
-  margin-top: 2px;
-  line-height: 1.1;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .delete-btn {
   background: transparent;
   border: none;
@@ -686,7 +747,8 @@ body {
   flex-wrap: wrap;
 }
 
-.input-text {
+.input-text,
+.form-input {
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
@@ -699,7 +761,8 @@ body {
   transition: border-color 0.15s ease;
 }
 
-.input-text:focus {
+.input-text:focus,
+.form-input:focus {
   outline: none;
   border-color: var(--accent-color);
 }
@@ -750,7 +813,7 @@ body {
 .mobile-drawer-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.78);
+  background: var(--bg-overlay);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 20000;
@@ -767,7 +830,7 @@ body {
   padding: 20px;
   max-height: 85vh;
   overflow-y: auto;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-md);
   animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-direction: column;
@@ -781,7 +844,7 @@ body {
   gap: 12px;
   width: 100%;
   padding: 13px 15px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   color: var(--text-primary);
@@ -797,7 +860,7 @@ body {
 
 .mobile-menu-item:hover,
 .mobile-menu-item:active {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-subtle-hover);
   border-color: var(--border-highlight);
 }
 
@@ -807,7 +870,7 @@ body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.78);
+  background: var(--bg-overlay);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   overflow-y: auto;
@@ -1032,37 +1095,29 @@ body {
     align-items: stretch;
     padding: 12px 10px;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--bg-subtle);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     margin-bottom: 8px;
   }
 
   .item-stats-group {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 8px 10px;
     background: var(--bg-input);
     border-radius: var(--radius-sm);
-    text-align: center;
-    align-items: center;
   }
 
   .item-cell-wrap {
-    align-items: center;
+    align-items: flex-start;
+    flex: 1;
   }
 
   .desktop-action-cell {
     display: none !important;
-  }
-
-  .stat-pill-subtle-daily {
-    font-size: 0.64rem;
-  }
-
-  .item-daily-subtle {
-    font-size: 0.64rem;
   }
 
   .mobile-item-top-row {
@@ -1127,32 +1182,53 @@ body {
   to { transform: translateY(0); }
 }
 
-/* Horizontal scrollbar styling for budget tabs & stories */
-.budget-tabs-container::-webkit-scrollbar,
-.budget-stories-bar::-webkit-scrollbar {
+/* Horizontal scrollbar styling for budget tabs */
+.budget-tabs-container::-webkit-scrollbar {
   display: none;
 }
 
-.budget-stories-bar {
-  scrollbar-width: none;
-}
-
-/* Completion Radial & Daily Allowance Cards */
-.completion-radial-card,
-.daily-allowance-card {
+/* Completion Radial Card */
+.completion-radial-card {
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.completion-radial-card:hover,
-.daily-allowance-card:hover {
+.completion-radial-card:hover {
   border-color: var(--border-highlight);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
 }
 
+.completion-radial-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1.2fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.completion-radial-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 820px) {
+  .completion-radial-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .completion-radial-breakdown {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 12px;
+  }
+}
+
 @media (max-width: 640px) {
-  .completion-radial-card,
-  .daily-allowance-card {
+  .completion-radial-card {
     padding: 14px 12px;
+  }
+
+  .completion-radial-breakdown {
+    gap: 8px;
   }
 }
 

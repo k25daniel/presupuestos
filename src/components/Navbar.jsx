@@ -1,12 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Wallet, 
-  ChevronLeft, 
-  ChevronRight, 
-  Mail, 
-  Zap, 
-  PlusCircle, 
-  Smartphone, 
+import {
+  Wallet,
+  ChevronLeft,
+  ChevronRight,
   Calendar,
   ChevronDown,
   Plus,
@@ -20,14 +16,13 @@ import {
   Hammer,
   Gift,
   LogOut,
-  Lock,
   Menu,
   X,
-  Sparkles,
   Users,
-  Receipt,
   Palette,
-  Copy
+  Copy,
+  Sun,
+  Moon
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -54,15 +49,12 @@ export function Navbar({
   onSelectBudget,
   onOpenCreateBudget,
   onOpenCloneBudget,
-  onOpenAddExpense,
   onOpenShareBudget,
-  onOpenExpenseHistory,
-  onOpenConnectSources,
-  onOpenChangePin,
   onOpenProfileCustomization,
+  isLightMode,
+  onToggleTheme,
   currentUser,
-  onLogout,
-  onSwitchUser
+  onLogout
 }) {
   const [showBudgetDropdown, setShowBudgetDropdown] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -79,7 +71,6 @@ export function Navbar({
   const activeBudget = budgets.find(b => b.id === activeBudgetId) || budgets[0];
   const ActiveIcon = activeBudget ? (ICON_MAP[activeBudget.icon] || Folder) : Folder;
 
-  // Cerrar el dropdown al hacer click afuera o presionar Escape
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -126,7 +117,7 @@ export function Navbar({
 
   return (
     <header className="navbar">
-      {/* 1. FILA SUPERIOR: Logo + Presupuesto Activo + Perfil/Menú Móvil */}
+      {/* 1. FILA SUPERIOR: Logo + Presupuesto Activo + Tema/Menú Móvil */}
       <div className="navbar-top-bar">
         <div className="brand-section" ref={dropdownRef} style={{ position: 'relative' }}>
           <div className="brand-icon">
@@ -145,8 +136,8 @@ export function Navbar({
               style={{
                 padding: '6px 12px',
                 gap: '8px',
-                background: showBudgetDropdown ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.06)',
-                borderColor: showBudgetDropdown ? 'var(--accent-emerald)' : 'var(--border-highlight)',
+                background: showBudgetDropdown ? 'var(--bg-card-hover)' : 'var(--bg-input)',
+                borderColor: showBudgetDropdown ? 'var(--accent-color)' : 'var(--border-highlight)',
                 textAlign: 'left',
                 cursor: 'pointer',
                 maxWidth: '220px'
@@ -157,11 +148,11 @@ export function Navbar({
                   width: '28px',
                   height: '28px',
                   borderRadius: '6px',
-                  background: 'rgba(16, 185, 129, 0.2)',
+                  background: 'var(--accent-bg)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#34d399',
+                  color: 'var(--accent-color)',
                   flexShrink: 0
                 }}>
                   <ActiveIcon size={16} />
@@ -174,7 +165,7 @@ export function Navbar({
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {activeBudget?.name || 'Seleccionar'}
                     </span>
-                    <span style={{ fontSize: '0.68rem', padding: '1px 5px', borderRadius: '5px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', flexShrink: 0 }}>
+                    <span style={{ fontSize: '0.68rem', padding: '1px 5px', borderRadius: '5px', background: 'var(--accent-bg)', color: 'var(--accent-color)', flexShrink: 0 }}>
                       {activeBudget?.currency === 'USD' ? '$' : '₡'}
                     </span>
                   </div>
@@ -192,10 +183,10 @@ export function Navbar({
                   left: 0,
                   width: '320px',
                   maxWidth: '90vw',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  backgroundColor: 'var(--bg-dropdown)',
+                  border: '1px solid var(--border-highlight)',
                   borderRadius: 'var(--radius-md)',
-                  boxShadow: '0 25px 60px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08)',
+                  boxShadow: 'var(--shadow-md)',
                   padding: '10px',
                   zIndex: 99999,
                   display: 'flex',
@@ -212,6 +203,8 @@ export function Navbar({
                     const isSelected = b.id === activeBudgetId;
                     const ItemIcon = ICON_MAP[b.icon] || Folder;
                     const sym = b.currency === 'USD' ? '$' : '₡';
+                    const fund = Number(b.incomeEstimate) || 0;
+                    const budgeted = Number(b.totalBudgeted) || 0;
 
                     return (
                       <button
@@ -227,8 +220,8 @@ export function Navbar({
                           justifyContent: 'space-between',
                           padding: '10px 12px',
                           borderRadius: 'var(--radius-sm)',
-                          backgroundColor: isSelected ? 'rgba(16, 185, 129, 0.18)' : '#172238',
-                          border: `1px solid ${isSelected ? 'var(--accent-emerald)' : 'rgba(255, 255, 255, 0.06)'}`,
+                          backgroundColor: isSelected ? 'var(--accent-bg)' : 'var(--bg-dropdown-item)',
+                          border: `1px solid ${isSelected ? 'var(--accent-color)' : 'var(--border-subtle)'}`,
                           color: 'var(--text-primary)',
                           cursor: 'pointer',
                           textAlign: 'left',
@@ -241,30 +234,32 @@ export function Navbar({
                             width: '30px',
                             height: '30px',
                             borderRadius: '6px',
-                            backgroundColor: isSelected ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255, 255, 255, 0.05)',
+                            backgroundColor: isSelected ? 'var(--accent-bg)' : 'var(--bg-subtle)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: isSelected ? '#34d399' : 'var(--text-muted)'
+                            color: isSelected ? 'var(--accent-color)' : 'var(--text-muted)'
                           }}>
                             <ItemIcon size={16} />
                           </div>
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: isSelected ? '#ffffff' : 'var(--text-primary)' }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
                               {b.name}
                             </div>
                             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
-                              {sym} {(b.totalSpent || 0).toLocaleString('es-CR')} / {sym} {(b.totalBudgeted || 0).toLocaleString('es-CR')}
+                              {fund > 0
+                                ? `${sym} ${budgeted.toLocaleString('es-CR')} / ${sym} ${fund.toLocaleString('es-CR')}`
+                                : `${sym} ${budgeted.toLocaleString('es-CR')} presupuestado`}
                             </div>
                           </div>
                         </div>
-                        {isSelected && <Check size={17} style={{ color: 'var(--accent-emerald)', strokeWidth: 3 }} />}
+                        {isSelected && <Check size={17} style={{ color: 'var(--accent-color)', strokeWidth: 3 }} />}
                       </button>
                     );
                   })}
                 </div>
 
-                <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '8px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '8px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -289,7 +284,7 @@ export function Navbar({
                       }}
                     >
                       <Copy size={14} style={{ color: 'var(--accent-indigo)' }} />
-                      <span>Duplicar Presupuesto "{activeBudget.name}"</span>
+                      <span>Duplicar "{activeBudget.name}" a otro mes</span>
                     </button>
                   )}
                 </div>
@@ -298,34 +293,43 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Botón Móvil: Acceso a Menú y Perfil (Solo en Mobile) */}
-        {currentUser && (
+        {/* Acciones Móviles en Top Bar: Toggle Claro/Oscuro + Menú */}
+        <div className="mobile-only-row" style={{ alignItems: 'center', gap: '8px' }}>
           <button
             type="button"
-            className="mobile-menu-toggle-btn"
-            onClick={() => setShowMobileMenu(true)}
-            title="Abrir menú de usuario y ajustes"
+            className="btn btn-secondary"
+            onClick={onToggleTheme}
+            title={isLightMode ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
+            style={{ width: '40px', height: '40px', padding: 0, borderRadius: 'var(--radius-full)' }}
           >
-            {currentUser.picture ? (
-              <img
-                src={currentUser.picture}
-                alt={currentUser.name}
-                style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
-              />
-            ) : (
-              <span style={{ fontSize: '1.1rem' }}>{currentUser.avatar || '👨‍💼'}</span>
-            )}
-            <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>
-              {currentUser.name ? currentUser.name.split(' ')[0] : 'Menú'}
-            </span>
-            <Menu size={18} style={{ color: 'var(--text-secondary)' }} />
+            {isLightMode ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-        )}
+
+          {currentUser && (
+            <button
+              type="button"
+              className="mobile-menu-toggle-btn"
+              onClick={() => setShowMobileMenu(true)}
+              title="Abrir menú de usuario y ajustes"
+            >
+              {currentUser.picture ? (
+                <img
+                  src={currentUser.picture}
+                  alt={currentUser.name}
+                  style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
+                />
+              ) : (
+                <span style={{ fontSize: '1.1rem' }}>{currentUser.avatar || '👨‍💼'}</span>
+              )}
+              <Menu size={18} style={{ color: 'var(--text-secondary)' }} />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* 2. SELECTOR DE MES (Responsivo y Limpio) */}
+      {/* 2. SELECTOR DE MES */}
       <div className="month-selector" style={{ alignSelf: 'center', width: 'auto' }}>
-        <button className="month-nav-btn" onClick={handlePrevMonth} title="Mes anterior">
+        <button type="button" className="month-nav-btn" onClick={handlePrevMonth} title="Mes anterior">
           <ChevronLeft size={18} />
         </button>
 
@@ -335,97 +339,73 @@ export function Navbar({
           {isCurrentMonth && <span className="current-month-chip">Actual</span>}
         </div>
 
-        <button className="month-nav-btn" onClick={handleNextMonth} title="Mes siguiente">
+        <button type="button" className="month-nav-btn" onClick={handleNextMonth} title="Mes siguiente">
           <ChevronRight size={18} />
         </button>
       </div>
 
-      {/* 3. BOTONES DE ACCIÓN MÓVIL (Grid 50% / 50% Perfecto y Fácil de Tocar) */}
-      <div className="mobile-only-row mobile-actions-grid">
-        <button 
-          type="button"
-          className="btn btn-primary"
-          onClick={onOpenAddExpense}
-          title="Registrar gasto manual"
-        >
-          <PlusCircle size={18} />
-          <span>+ Nuevo Gasto</span>
-        </button>
-
-        <button 
+      {/* 3. BOTONES DE ACCIÓN ESCRITORIO */}
+      <div className="desktop-only-group">
+        {/* Botón rápido Modo Claro / Modo Oscuro */}
+        <button
           type="button"
           className="btn btn-secondary"
-          onClick={onOpenShareBudget}
-          title="Compartir este presupuesto"
-          style={{ gap: '8px' }}
+          onClick={onToggleTheme}
+          title={isLightMode ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro'}
+          style={{ gap: '6px' }}
         >
-          <Users size={18} style={{ color: 'var(--accent-indigo)' }} />
-          <span>Compartir</span>
-          {activeBudget?.sharedWith?.length > 0 && (
-            <span style={{
-              background: 'rgba(99, 102, 241, 0.25)',
-              color: 'var(--accent-indigo)',
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>
-              {activeBudget.sharedWith.length}
-            </span>
+          {isLightMode ? (
+            <>
+              <Moon size={16} style={{ color: 'var(--accent-indigo)' }} />
+              <span>Oscuro</span>
+            </>
+          ) : (
+            <>
+              <Sun size={16} style={{ color: 'var(--accent-amber)' }} />
+              <span>Claro</span>
+            </>
           )}
         </button>
-      </div>
 
-      {/* 4. BOTONES DE ACCIÓN ESCRITORIO (Solo visible en pantallas >= 1024px) */}
-      <div className="desktop-only-group">
-        {/* Nuevo Gasto Manual */}
-        <button 
-          type="button"
-          className="btn btn-primary"
-          onClick={onOpenAddExpense}
-          title="Registrar gasto"
-        >
-          <PlusCircle size={16} />
-          <span>+ Nuevo Gasto</span>
-        </button>
-
-        {/* Historial de Gastos */}
-        <button 
-          type="button"
-          className="btn btn-secondary"
-          onClick={onOpenExpenseHistory}
-          title="Ver historial detallado de gastos"
-          style={{ gap: '7px' }}
-        >
-          <Receipt size={16} style={{ color: 'var(--accent-emerald)' }} />
-          <span>Historial</span>
-        </button>
+        {/* Duplicar Presupuesto a otro mes */}
+        {activeBudget && onOpenCloneBudget && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onOpenCloneBudget}
+            title="Copiar este presupuesto para otro mes"
+            style={{ gap: '7px' }}
+          >
+            <Copy size={15} style={{ color: 'var(--accent-color)' }} />
+            <span>Duplicar Mes</span>
+          </button>
+        )}
 
         {/* Compartir Presupuesto */}
-        <button 
-          type="button"
-          className="btn btn-secondary"
-          onClick={onOpenShareBudget}
-          title="Compartir este presupuesto con otra persona"
-          style={{ gap: '7px' }}
-        >
-          <Users size={16} style={{ color: 'var(--accent-indigo)' }} />
-          <span>Compartir Presupuesto</span>
-          {activeBudget?.sharedWith?.length > 0 && (
-            <span style={{
-              background: 'rgba(99, 102, 241, 0.25)',
-              color: 'var(--accent-indigo)',
-              padding: '1px 7px',
-              borderRadius: '10px',
-              fontSize: '0.72rem',
-              fontWeight: 800
-            }}>
-              {activeBudget.sharedWith.length}
-            </span>
-          )}
-        </button>
-
-
+        {activeBudget && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onOpenShareBudget}
+            title="Compartir este presupuesto con otra persona"
+            style={{ gap: '7px' }}
+          >
+            <Users size={16} style={{ color: 'var(--accent-indigo)' }} />
+            <span>Compartir</span>
+            {activeBudget?.sharedWith?.length > 0 && (
+              <span style={{
+                background: 'var(--accent-indigo-bg)',
+                color: 'var(--accent-indigo)',
+                padding: '1px 7px',
+                borderRadius: '10px',
+                fontSize: '0.72rem',
+                fontWeight: 800
+              }}>
+                {activeBudget.sharedWith.length}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Perfil de Usuario en Escritorio */}
         {currentUser && (
@@ -474,7 +454,7 @@ export function Navbar({
               style={{
                 color: 'var(--accent-rose)',
                 borderColor: 'rgba(244, 63, 94, 0.3)',
-                background: 'rgba(244, 63, 94, 0.08)',
+                background: 'var(--accent-rose-bg)',
                 padding: '8px 12px',
                 fontSize: '0.82rem'
               }}
@@ -486,18 +466,18 @@ export function Navbar({
         )}
       </div>
 
-      {/* 5. DRAWER / HOJA DESLIZABLE MÓVIL (Para opciones secundarias en Celular) */}
+      {/* 4. DRAWER / HOJA DESLIZABLE MÓVIL */}
       {showMobileMenu && (
-        <div 
+        <div
           className="mobile-drawer-overlay"
           onClick={() => setShowMobileMenu(false)}
         >
-          <div 
+          <div
             className="mobile-drawer-sheet"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Cabecera del Drawer */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 {currentUser?.picture ? (
                   <img
@@ -510,7 +490,7 @@ export function Navbar({
                     width: '42px',
                     height: '42px',
                     borderRadius: '50%',
-                    background: 'rgba(16, 185, 129, 0.2)',
+                    background: 'var(--accent-bg)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -520,7 +500,7 @@ export function Navbar({
                   </div>
                 )}
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '1rem', color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>
                     {currentUser?.name || 'Mi Perfil'}
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -533,8 +513,8 @@ export function Navbar({
                 type="button"
                 onClick={() => setShowMobileMenu(false)}
                 style={{
-                  background: 'rgba(255,255,255,0.08)',
-                  border: 'none',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-subtle)',
                   color: 'var(--text-secondary)',
                   width: '36px',
                   height: '36px',
@@ -552,8 +532,30 @@ export function Navbar({
             {/* Opciones del Menú Móvil */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                Personalización & Estilo
+                Apariencia
               </div>
+
+              <button
+                type="button"
+                className="mobile-menu-item"
+                onClick={() => {
+                  onToggleTheme();
+                }}
+              >
+                {isLightMode ? (
+                  <Moon size={20} style={{ color: 'var(--accent-indigo)' }} />
+                ) : (
+                  <Sun size={20} style={{ color: 'var(--accent-amber)' }} />
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                  <span style={{ fontWeight: 700 }}>
+                    {isLightMode ? 'Cambiar a Modo Oscuro' : 'Cambiar a Modo Claro'}
+                  </span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Actualmente en {isLightMode ? 'Modo Claro' : 'Modo Oscuro'}
+                  </span>
+                </div>
+              </button>
 
               <button
                 type="button"
@@ -572,62 +574,52 @@ export function Navbar({
                 <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
                   <span style={{ fontWeight: 700 }}>Personalizar Estilo & Colores</span>
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Elige colores, negro OLED y espaciado
+                    Elige tema claro/oscuro, acento y espaciado
                   </span>
                 </div>
               </button>
 
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '8px', marginBottom: '2px' }}>
-                Acciones del Presupuesto
-              </div>
-
-              <button
-                type="button"
-                className="mobile-menu-item"
-                onClick={() => {
-                  setShowMobileMenu(false);
-                  onOpenExpenseHistory();
-                }}
-              >
-                <Receipt size={20} style={{ color: 'var(--accent-emerald)' }} />
-                <span>Historial de Gastos</span>
-              </button>
-
-              <button
-                type="button"
-                className="mobile-menu-item"
-                onClick={() => {
-                  setShowMobileMenu(false);
-                  onOpenShareBudget();
-                }}
-              >
-                <Users size={20} style={{ color: 'var(--accent-indigo)' }} />
-                <span>Compartir este Presupuesto</span>
-              </button>
-
-              {onOpenCloneBudget && (
-                <button
-                  type="button"
-                  className="mobile-menu-item"
-                  onClick={() => {
-                    setShowMobileMenu(false);
-                    onOpenCloneBudget();
-                  }}
-                >
-                  <Copy size={20} style={{ color: 'var(--accent-color)' }} />
-                  <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-                    <span style={{ fontWeight: 700 }}>Duplicar Presupuesto</span>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      Copiar categorías y límites a otro mes
-                    </span>
+              {activeBudget && (
+                <>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '8px', marginBottom: '2px' }}>
+                    Acciones del Presupuesto
                   </div>
-                </button>
+
+                  {onOpenCloneBudget && (
+                    <button
+                      type="button"
+                      className="mobile-menu-item"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        onOpenCloneBudget();
+                      }}
+                    >
+                      <Copy size={20} style={{ color: 'var(--accent-color)' }} />
+                      <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
+                        <span style={{ fontWeight: 700 }}>Duplicar Presupuesto</span>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          Copiar categorías y montos a otro mes
+                        </span>
+                      </div>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="mobile-menu-item"
+                    onClick={() => {
+                      setShowMobileMenu(false);
+                      onOpenShareBudget();
+                    }}
+                  >
+                    <Users size={20} style={{ color: 'var(--accent-indigo)' }} />
+                    <span>Compartir este Presupuesto</span>
+                  </button>
+                </>
               )}
 
-
-
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px', marginBottom: '2px' }}>
-                Seguridad y Cuenta
+                Cuenta
               </div>
 
               <button
@@ -638,10 +630,10 @@ export function Navbar({
                   onLogout();
                 }}
                 style={{
-                  background: 'rgba(244, 63, 94, 0.08)',
+                  background: 'var(--accent-rose-bg)',
                   borderColor: 'rgba(244, 63, 94, 0.3)',
-                  color: '#fb7185',
-                  marginTop: '8px'
+                  color: 'var(--accent-rose)',
+                  marginTop: '4px'
                 }}
               >
                 <LogOut size={20} />

@@ -47,10 +47,10 @@ export function InfoTooltip({
         }}
         title="Más información"
         style={{
-          background: isOpen ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+          background: isOpen ? 'var(--accent-cyan-bg)' : 'var(--bg-subtle)',
           border: '1px solid',
-          borderColor: isOpen ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.1)',
-          color: isOpen ? '#38bdf8' : 'var(--text-muted)',
+          borderColor: isOpen ? 'var(--accent-cyan)' : 'var(--border-subtle)',
+          color: isOpen ? 'var(--accent-cyan)' : 'var(--text-muted)',
           width: '20px',
           height: '20px',
           borderRadius: '50%',
@@ -73,11 +73,11 @@ export function InfoTooltip({
             bottom: 'calc(100% + 8px)',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'var(--bg-card, #111726)',
-            border: '1px solid var(--border-highlight, rgba(255, 255, 255, 0.18))',
+            background: 'var(--bg-dropdown)',
+            border: '1px solid var(--border-highlight)',
             borderRadius: '12px',
             padding: '12px 14px',
-            boxShadow: '0 12px 30px rgba(0, 0, 0, 0.65)',
+            boxShadow: 'var(--shadow-md)',
             zIndex: 1000,
             width: 'max-content',
             maxWidth: '280px',
@@ -87,8 +87,8 @@ export function InfoTooltip({
             animation: 'fadeIn 0.15s ease-out'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '4px' }}>
-            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: '#38bdf8' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '4px' }}>
+            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--accent-cyan)' }}>
               {title}
             </span>
             <button

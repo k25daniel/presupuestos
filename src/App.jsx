@@ -1,22 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from './services/api';
 import { Navbar } from './components/Navbar';
-import { BudgetStoriesBar } from './components/BudgetStoriesBar';
 import { BudgetTabs } from './components/BudgetTabs';
 import { BudgetSummaryCards } from './components/BudgetSummaryCards';
 import { BudgetTable } from './components/BudgetTable';
-import { VouchersInbox } from './components/VouchersInbox';
-import { RulesManagerModal } from './components/RulesManagerModal';
-import { ConnectSourcesModal } from './components/ConnectSourcesModal';
 import { CreateBudgetModal } from './components/CreateBudgetModal';
-import { AddExpenseModal } from './components/AddExpenseModal';
 import { ShareBudgetModal } from './components/ShareBudgetModal';
-import { ExpenseHistoryModal } from './components/ExpenseHistoryModal';
 import { CloneBudgetModal } from './components/CloneBudgetModal';
 import { LoginScreen } from './components/LoginScreen';
 import { ProfileCustomizationModal } from './components/ProfileCustomizationModal';
 import { useTheme } from './hooks/useTheme';
-import { Loader2, Wallet, Plus, Copy, Sparkles, Receipt } from 'lucide-react';
+import { Loader2, Wallet, Plus, Copy, Sparkles } from 'lucide-react';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -44,9 +38,6 @@ export function App() {
 
   const [budgets, setBudgets] = useState([]);
   const [activeBudgetId, setActiveBudgetId] = useState('');
-  const [vouchers, setVouchers] = useState([]);
-  const [rules, setRules] = useState([]);
-  const [settings, setSettings] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [prevMonthBudgets, setPrevMonthBudgets] = useState([]);
 
@@ -58,13 +49,7 @@ export function App() {
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
   const [showShareBudgetModal, setShowShareBudgetModal] = useState(false);
-  const [showExpenseHistoryModal, setShowExpenseHistoryModal] = useState(false);
   const [showCloneBudgetModal, setShowCloneBudgetModal] = useState(false);
-  const [showConnectSourcesModal, setShowConnectSourcesModal] = useState(false);
-  const [showVouchersModal, setShowVouchersModal] = useState(false);
-  const [showRulesModal, setShowRulesModal] = useState(false);
-  const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
-  const [initialExpenseData, setInitialExpenseData] = useState(null);
   const [showProfileCustomizationModal, setShowProfileCustomizationModal] = useState(false);
 
   const themeState = useTheme(currentUser, setCurrentUser);
@@ -72,20 +57,11 @@ export function App() {
   // Carga de datos
   const loadData = useCallback(async () => {
     try {
-      const [budgetsRes, vouchersRes, rulesRes, settingsRes] = await Promise.all([
-        api.getBudgets(currentMonth),
-        api.getVouchers('all', '', currentMonth),
-        api.getRules(),
-        api.getSettings()
-      ]);
-
+      const budgetsRes = await api.getBudgets(currentMonth);
       const currentList = budgetsRes.budgets || [];
       setBudgets(currentList);
       const defaultId = budgetsRes.activeBudgetId || currentList[0]?.id;
       setActiveBudgetId(prev => prev && currentList.some(b => b.id === prev) ? prev : defaultId);
-      setVouchers(vouchersRes);
-      setRules(rulesRes);
-      setSettings(settingsRes);
 
       // Si no hay presupuestos en este mes, cargar el mes anterior para ofrecer duplicación
       if (currentList.length === 0) {
@@ -130,7 +106,7 @@ export function App() {
     }
   }, [loadData, currentUser]);
 
-  // Sincronización en tiempo real mediante Cloud Firestore (sin polling constante)
+  // Sincronización en tiempo real mediante Cloud Firestore
   useEffect(() => {
     if (!currentUser) return;
     const unsubscribe = api.subscribeRealtime(() => {
@@ -146,11 +122,6 @@ export function App() {
 
   const handleLogout = async () => {
     await api.logout();
-    setCurrentUser(null);
-  };
-
-  const handleSwitchUser = () => {
-    api.logout();
     setCurrentUser(null);
   };
 
@@ -296,76 +267,8 @@ export function App() {
       await api.updateIncome(activeBudget.id, amount);
       await loadData();
     } catch (err) {
-      alert('Error actualizando meta: ' + err.message);
+      alert('Error actualizando fondo: ' + err.message);
     }
-  };
-
-  // Manejadores de Vouchers
-  const handleClassifyVoucher = async (payload) => {
-    await api.classifyVoucher(payload);
-    await loadData();
-  };
-
-  const handleDismissVoucher = async (voucherId) => {
-    await api.dismissVoucher(voucherId);
-    await loadData();
-  };
-
-  const handleDeleteVoucher = async (voucherId) => {
-    await api.deleteVoucher(voucherId);
-    await loadData();
-  };
-
-  const handleSyncEmail = async () => {
-    const res = await api.syncEmail();
-    await loadData();
-    return res;
-  };
-
-  const handleSeedDemo = async () => {
-    await api.seedDemoVouchers();
-    await loadData();
-    setShowConnectSourcesModal(false);
-    setShowVouchersModal(true);
-  };
-
-  const handlePasteManualVoucher = async (payload) => {
-    await api.addManualVoucher({
-      ...payload,
-      targetBudgetId: activeBudget?.id
-    });
-    await loadData();
-  };
-
-  const handleAddManualExpense = async (payload) => {
-    const created = await api.addManualVoucher({
-      ...payload,
-      targetBudgetId: payload.targetBudgetId || payload.budgetId || activeBudget?.id
-    });
-    if (created) {
-      await api.classifyVoucher({
-        voucherId: created.id,
-        budgetId: payload.targetBudgetId || payload.budgetId || activeBudget?.id,
-        categoryId: payload.categoryId,
-        itemId: payload.itemId || payload.subcategoryId,
-        createRule: Boolean(payload.createRule),
-        ruleKeyword: payload.merchant || payload.customMerchant
-      });
-      await loadData();
-    }
-  };
-
-  // Reglas
-  const handleAddRule = async (rule) => {
-    await api.addRule(rule);
-    const updated = await api.getRules();
-    setRules(updated);
-  };
-
-  const handleDeleteRule = async (ruleId) => {
-    await api.deleteRule(ruleId);
-    const updated = await api.getRules();
-    setRules(updated);
   };
 
   if (authChecking) {
@@ -377,7 +280,6 @@ export function App() {
     );
   }
 
-  // Si no está autenticado, mostrar pantalla de inicio de sesión con Google
   if (!currentUser) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} externalError={authError} />;
   }
@@ -392,7 +294,7 @@ export function App() {
 
   return (
     <div className="app-container">
-      {/* Barra de Navegación con Selector Dinámico de Presupuestos y Perfil */}
+      {/* Barra de Navegación */}
       <Navbar
         currentMonth={currentMonth}
         onMonthChange={setCurrentMonth}
@@ -401,22 +303,12 @@ export function App() {
         onSelectBudget={handleSelectBudget}
         onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
         onOpenCloneBudget={() => setShowCloneBudgetModal(true)}
-        onOpenAddExpense={() => setShowAddExpenseModal(true)}
         onOpenShareBudget={() => setShowShareBudgetModal(true)}
-        onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
-        onOpenConnectSources={() => setShowConnectSourcesModal(true)}
-        currentUser={currentUser}
         onOpenProfileCustomization={() => setShowProfileCustomizationModal(true)}
+        isLightMode={themeState.isLightMode}
+        onToggleTheme={themeState.toggleLightDark}
+        currentUser={currentUser}
         onLogout={handleLogout}
-        onSwitchUser={handleSwitchUser}
-      />
-
-      {/* Historias visuales de Presupuestos (Estilo Instagram / WhatsApp) */}
-      <BudgetStoriesBar
-        budgets={budgets}
-        activeBudgetId={activeBudgetId}
-        onSelectBudget={handleSelectBudget}
-        onOpenCreateBudget={() => setShowCreateBudgetModal(true)}
       />
 
       {/* Pestañas de Presupuestos Activos */}
@@ -428,19 +320,19 @@ export function App() {
         onDeleteBudget={handleDeleteBudget}
       />
 
-      {/* Contenido Principal: Tarjetas y Tabla si hay presupuestos, o pantalla de bienvenida/duplicar si está vacío */}
+      {/* Contenido Principal */}
       {budgets.length === 0 ? (
         prevMonthBudgets.length > 0 ? (
-          <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', margin: '24px 0', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '48px 24px', margin: '24px 0', border: '1px solid var(--accent-border)', borderRadius: 'var(--radius-lg)' }}>
             <div style={{
               width: '60px',
               height: '60px',
               borderRadius: '18px',
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.25))',
+              background: 'var(--accent-bg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--accent-emerald)',
+              color: 'var(--accent-color)',
               margin: '0 auto 16px auto'
             }}>
               <Copy size={28} />
@@ -449,7 +341,7 @@ export function App() {
               ¿Duplicar presupuesto de {formatMonthLabel(getPreviousMonth(currentMonth))}?
             </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '520px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
-              No tienes ningún presupuesto configurado para {formatMonthLabel(currentMonth)}. Puedes duplicar tu presupuesto anterior con todas sus categorías, límites y colaboradores intactos (iniciando gastos en ₡0).
+              No tienes ningún presupuesto configurado para {formatMonthLabel(currentMonth)}. Puedes duplicar tu presupuesto anterior con todas sus categorías, montos y colaboradores listos para ajustar este mes.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
               {prevMonthBudgets.map(pb => (
@@ -477,25 +369,25 @@ export function App() {
             </div>
           </div>
         ) : (
-          <div className="glass-panel" style={{ textAlign: 'center', padding: '60px 24px', margin: '24px 0', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: 'var(--radius-lg)' }}>
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '60px 24px', margin: '24px 0', border: '1px dashed var(--accent-border)', borderRadius: 'var(--radius-lg)' }}>
             <div style={{
               width: '64px',
               height: '64px',
               borderRadius: '20px',
-              background: 'rgba(16, 185, 129, 0.15)',
+              background: 'var(--accent-bg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--accent-emerald)',
+              color: 'var(--accent-color)',
               margin: '0 auto 16px auto'
             }}>
               <Wallet size={32} />
             </div>
             <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '8px' }}>
-              No tienes ningún presupuesto activo
+              Crea tu presupuesto de {formatMonthLabel(currentMonth)}
             </h3>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
-              Empieza completamente en blanco creando tu presupuesto familiar o personal para este mes.
+              Define cuánto dinero tienes disponible este mes y distribúyelo en tus categorías de forma clara y sencilla.
             </p>
             <button
               type="button"
@@ -510,40 +402,23 @@ export function App() {
         )
       ) : (
         <>
-          {/* Tarjetas KPI y Visuales de Resumen del Presupuesto Activo */}
+          {/* Tarjetas Resumen y Distribución del Presupuesto */}
           <BudgetSummaryCards
             budget={activeBudget}
             allBudgets={budgets}
             onUpdateIncome={handleUpdateIncome}
-            onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
           />
 
-          {/* Tabla de Categorías y Subcategorías del Presupuesto Activo */}
+          {/* Categorías y Partidas del Presupuesto Mensual */}
           <BudgetTable
             budget={activeBudget}
-            currentMonth={currentMonth}
             onUpdateItem={handleUpdateItem}
             onDeleteItem={handleDeleteItem}
             onAddItem={handleAddItem}
             onAddCategory={handleAddCategory}
             onDeleteCategory={handleDeleteCategory}
-            onCloneBudget={handleCloneBudget}
-            onOpenShareBudget={() => setShowShareBudgetModal(true)}
-            onOpenCloneBudget={() => setShowCloneBudgetModal(true)}
-            onExpenseDeleted={loadData}
-            currentUser={currentUser}
           />
         </>
-      )}
-
-      {/* MODAL HISTORIAL DE GASTOS */}
-      {showExpenseHistoryModal && (
-        <ExpenseHistoryModal
-          budget={activeBudget}
-          currentUser={currentUser}
-          onClose={() => setShowExpenseHistoryModal(false)}
-          onExpenseDeleted={loadData}
-        />
       )}
 
       {/* MODAL DUPLICAR PRESUPUESTO */}
@@ -576,65 +451,6 @@ export function App() {
         />
       )}
 
-      {/* MODAL CONECTAR APPLE PAY / CORREO IMAP / PEGAR */}
-      {showConnectSourcesModal && (
-        <ConnectSourcesModal
-          onClose={() => setShowConnectSourcesModal(false)}
-          settings={settings}
-          onSaveEmailConfig={api.saveEmailConfig}
-          onTestEmailConfig={api.testEmailConfig}
-          onSyncEmail={api.syncEmail}
-          onPasteManualVoucher={handlePasteManualVoucher}
-          onSeedDemo={handleSeedDemo}
-        />
-      )}
-
-      {/* BANDEJA DE VOUCHERS */}
-      {showVouchersModal && (
-        <VouchersInbox
-          vouchers={vouchers}
-          budgets={budgets}
-          activeBudgetId={activeBudgetId}
-          onClose={() => setShowVouchersModal(false)}
-          onClassifyVoucher={handleClassifyVoucher}
-          onDismissVoucher={handleDismissVoucher}
-          onDeleteVoucher={handleDeleteVoucher}
-          onSyncEmail={handleSyncEmail}
-          onSeedDemo={handleSeedDemo}
-          onOpenConnectSources={() => {
-            setShowVouchersModal(false);
-            setShowConnectSourcesModal(true);
-          }}
-        />
-      )}
-
-      {/* MODAL REGLAS */}
-      {showRulesModal && (
-        <RulesManagerModal
-          rules={rules}
-          budgets={budgets}
-          activeBudgetId={activeBudgetId}
-          onClose={() => setShowRulesModal(false)}
-          onAddRule={handleAddRule}
-          onDeleteRule={handleDeleteRule}
-        />
-      )}
-
-      {/* MODAL NUEVO GASTO MANUAL / ATAJOS DE APPLE */}
-      {showAddExpenseModal && (
-        <AddExpenseModal
-          budgets={budgets}
-          activeBudgetId={activeBudgetId}
-          currentMonth={currentMonth}
-          initialData={initialExpenseData}
-          onClose={() => {
-            setShowAddExpenseModal(false);
-            setInitialExpenseData(null);
-          }}
-          onAddManualExpense={handleAddManualExpense}
-        />
-      )}
-
       {/* MODAL PERSONALIZACIÓN DE PERFIL Y TEMA */}
       {showProfileCustomizationModal && (
         <ProfileCustomizationModal
@@ -645,50 +461,6 @@ export function App() {
           onUserUpdated={setCurrentUser}
         />
       )}
-
-      {/* BARRA FLOTANTE RÁPIDA PARA CELULARES (Acceso con el pulgar) */}
-      <div 
-        className="mobile-only-row"
-        style={{
-          position: 'fixed',
-          bottom: '14px',
-          left: '14px',
-          right: '14px',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          maxWidth: '440px',
-          margin: '0 auto',
-          background: 'var(--bg-glass)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          padding: '6px 8px',
-          borderRadius: 'var(--radius-full)',
-          border: '1px solid var(--border-subtle)',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.5)'
-        }}
-      >
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => setShowAddExpenseModal(true)}
-          style={{ flex: 1.4, height: '44px', borderRadius: 'var(--radius-full)', fontSize: '0.88rem' }}
-        >
-          <Plus size={18} />
-          <span>+ Nuevo Gasto</span>
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => setShowExpenseHistoryModal(true)}
-          style={{ flex: 1, height: '44px', borderRadius: 'var(--radius-full)', fontSize: '0.84rem' }}
-        >
-          <Receipt size={16} style={{ color: 'var(--accent-color)' }} />
-          <span>Historial</span>
-        </button>
-      </div>
     </div>
   );
 }

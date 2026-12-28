@@ -342,7 +342,7 @@ export function ProfileCustomizationModal({
             </div>
           </div>
 
-          {/* 2. MODO DE FONDO / OSCURIDAD (OLED, Grafito, Marina) */}
+          {/* 2. MODO DE PANTALLA (Claro / Oscuro) */}
           <div>
             <label style={{
               display: 'block',
@@ -353,12 +353,12 @@ export function ProfileCustomizationModal({
               textTransform: 'uppercase',
               letterSpacing: '0.04em'
             }}>
-              Modo de Pantalla & Fondo
+              Modo de Pantalla (Claro / Oscuro)
             </label>
 
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
+              gridTemplateColumns: 'repeat(2, 1fr)',
               gap: '10px'
             }}>
               {themes.map((t) => {
@@ -375,7 +375,7 @@ export function ProfileCustomizationModal({
                       padding: '12px 14px',
                       borderRadius: 'var(--radius-md)',
                       background: t.hex,
-                      border: isSelected ? '2px solid var(--accent-color)' : '1px solid var(--border-subtle)',
+                      border: isSelected ? '2px solid var(--accent-color)' : `1px solid ${t.isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.14)'}`,
                       cursor: 'pointer',
                       textAlign: 'left',
                       position: 'relative',
@@ -386,13 +386,13 @@ export function ProfileCustomizationModal({
                       <span style={{
                         fontSize: '0.84rem',
                         fontWeight: 700,
-                        color: isSelected ? 'var(--accent-color)' : '#f8fafc'
+                        color: isSelected ? 'var(--accent-color)' : (t.isLight ? '#0f172a' : '#f8fafc')
                       }}>
                         {t.name}
                       </span>
                       {isSelected && <Check size={14} style={{ color: 'var(--accent-color)' }} strokeWidth={3} />}
                     </div>
-                    <span style={{ fontSize: '0.68rem', color: '#94a3b8', lineHeight: 1.2 }}>
+                    <span style={{ fontSize: '0.68rem', color: t.isLight ? '#475569' : '#94a3b8', lineHeight: 1.2 }}>
                       {t.desc}
                     </span>
                   </button>
@@ -480,9 +480,9 @@ export function ProfileCustomizationModal({
                   gap: '10px',
                   padding: '12px 14px',
                   borderRadius: 'var(--radius-md)',
-                  background: 'rgba(16, 185, 129, 0.08)',
+                  background: 'var(--accent-emerald-bg)',
                   border: '1px solid rgba(16, 185, 129, 0.25)',
-                  color: '#34d399',
+                  color: 'var(--accent-emerald)',
                   fontSize: '0.84rem'
                 }}
               >
@@ -503,9 +503,9 @@ export function ProfileCustomizationModal({
                   padding: '12px 14px',
                   borderRadius: 'var(--radius-md)',
                   fontSize: '0.88rem',
-                  background: 'rgba(244, 63, 94, 0.08)',
+                  background: 'var(--accent-rose-bg)',
                   border: '1px solid rgba(244, 63, 94, 0.25)',
-                  color: '#fb7185'
+                  color: 'var(--accent-rose)'
                 }}
               >
                 <LogOut size={16} />

@@ -3,42 +3,38 @@ import { PieChart, Shield, Sparkles, Sprout } from 'lucide-react';
 import { InfoTooltip } from './InfoTooltip';
 import { CompactMoney } from './CompactMoney';
 
-export function CompletionRadialChart({ budget, allBudgets = [] }) {
+export function CompletionRadialChart({ budget }) {
   if (!budget) return null;
 
-  const currencySymbol = budget.currency === 'USD' ? '$' : '₡';
-  const formatMoney = (val) => {
-    return `${currencySymbol} ${Math.round(val || 0).toLocaleString('es-CR')}`;
-  };
-
-  const totalBudgeted = budget.totalBudgeted || 0;
-  const totalSpent = budget.totalSpent || 0;
-  const remaining = budget.remaining !== undefined ? budget.remaining : (totalBudgeted - totalSpent);
-  const percentSpent = totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
-  const isOverbudget = remaining < 0;
+  const fundTotal = Number(budget.incomeEstimate) || 0;
+  const totalBudgeted = Number(budget.totalBudgeted) || 0;
+  const hasFund = fundTotal > 0;
+  const unallocated = fundTotal - totalBudgeted;
+  const percentAssigned = hasFund ? Math.round((totalBudgeted / fundTotal) * 100) : 0;
+  const isOverFund = hasFund && unallocated < 0;
 
   // Cálculo SVG para medidor radial circular
   const radius = 62;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = totalBudgeted > 0 
-    ? circumference - (Math.min(percentSpent, 100) / 100) * circumference 
+  const strokeDashoffset = hasFund
+    ? circumference - (Math.min(percentAssigned, 100) / 100) * circumference
     : circumference;
 
-  let gaugeColor = '#10b981';
+  let gaugeColor = 'var(--accent-emerald)';
   let gaugeGradient = 'url(#emeraldGradient)';
-  if (percentSpent > 85 && percentSpent <= 100) {
-    gaugeColor = '#f59e0b';
-    gaugeGradient = 'url(#amberGradient)';
-  } else if (percentSpent > 100) {
-    gaugeColor = '#f43f5e';
+  if (isOverFund) {
+    gaugeColor = 'var(--accent-rose)';
     gaugeGradient = 'url(#roseGradient)';
+  } else if (hasFund && percentAssigned >= 90 && percentAssigned < 100) {
+    gaugeColor = 'var(--accent-amber)';
+    gaugeGradient = 'url(#amberGradient)';
   }
 
-  // Desglose de subcategorías por naturaleza (Regla 50/30/20) dentro del presupuesto activo
+  // Desglose por naturaleza (Regla 50/30/20) basado en los montos presupuestados
   const natureBreakdown = {
-    esencial: { budgeted: 0, spent: 0, label: 'Esencial (50%)', icon: Shield, color: '#10b981' },
-    no_esencial: { budgeted: 0, spent: 0, label: 'No Esencial (30%)', icon: Sparkles, color: '#f59e0b' },
-    ahorro: { budgeted: 0, spent: 0, label: 'Ahorro / Metas (20%)', icon: Sprout, color: '#6366f1' }
+    esencial: { budgeted: 0, label: 'Esencial', target: '50%', icon: Shield, color: 'var(--accent-emerald)' },
+    no_esencial: { budgeted: 0, label: 'No Esencial', target: '30%', icon: Sparkles, color: 'var(--accent-amber)' },
+    ahorro: { budgeted: 0, label: 'Ahorro', target: '20%', icon: Sprout, color: 'var(--accent-indigo)' }
   };
 
   if (budget.categories && Array.isArray(budget.categories)) {
@@ -48,7 +44,6 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
         const natKey = item.nature || 'esencial';
         if (natureBreakdown[natKey]) {
           natureBreakdown[natKey].budgeted += (Number(item.budgeted) || 0);
-          natureBreakdown[natKey].spent += (Number(item.spent) || 0);
         }
       });
     });
@@ -56,19 +51,17 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
     Object.keys(natureBreakdown).forEach(k => {
       if (budget.natureBreakdown[k]) {
         natureBreakdown[k].budgeted = budget.natureBreakdown[k].budgeted || 0;
-        natureBreakdown[k].spent = budget.natureBreakdown[k].spent || 0;
       }
     });
   }
 
-  const grandTotalBudgeted = Object.values(natureBreakdown).reduce((acc, n) => acc + n.budgeted, 0) || totalBudgeted;
+  // Base para porcentajes de la regla 50/30/20: el Fondo si existe, sino el Total Presupuestado
+  const shareBase = hasFund ? fundTotal : totalBudgeted;
 
   return (
-    <div 
+    <div
       className="glass-panel completion-radial-card"
       style={{
-        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%)',
-        border: '1px solid var(--border-subtle)',
         borderRadius: 'var(--radius-lg)',
         padding: '18px 20px',
         display: 'flex',
@@ -79,42 +72,40 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div 
+          <div
             style={{
               width: '32px',
               height: '32px',
               borderRadius: '10px',
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(99, 102, 241, 0.25))',
+              background: 'var(--accent-bg)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--accent-emerald)'
+              color: 'var(--accent-color)'
             }}
           >
             <PieChart size={17} />
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                Avance del Presupuesto
-              </h4>
-              <InfoTooltip
-                title="Avance del Presupuesto"
-                content="Muestra el consumo acumulado de todos tus gastos frente al límite presupuestado del mes."
-              />
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Distribución del Presupuesto
+            </h4>
+            <InfoTooltip
+              title="Distribución de tu Fondo"
+              content="Muestra qué porcentaje de tu Fondo / Meta mensual ya repartiste entre tus categorías y cómo se divide según la regla 50/30/20."
+            />
           </div>
         </div>
 
         {budget.isMain && (
-          <span 
+          <span
             style={{
               fontSize: '0.7rem',
               fontWeight: 700,
               padding: '2px 8px',
               borderRadius: '12px',
-              background: 'rgba(245, 158, 11, 0.15)',
-              color: '#fbbf24',
+              background: 'var(--accent-amber-bg)',
+              color: 'var(--accent-amber)',
               border: '1px solid rgba(245, 158, 11, 0.3)'
             }}
           >
@@ -123,158 +114,167 @@ export function CompletionRadialChart({ budget, allBudgets = [] }) {
         )}
       </div>
 
-      {/* Main Center Layout: Radial Chart + Values */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', margin: '4px 0 16px 0' }}>
-        {/* Radial SVG Gauge */}
-        <div style={{ position: 'relative', width: '144px', height: '144px', flexShrink: 0 }}>
-          <svg width="144" height="144" viewBox="0 0 144 144" style={{ transform: 'rotate(-90deg)' }}>
-            <defs>
-              <linearGradient id="emeraldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="100%" stopColor="#34d399" />
-              </linearGradient>
-              <linearGradient id="amberGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f59e0b" />
-                <stop offset="100%" stopColor="#fbbf24" />
-              </linearGradient>
-              <linearGradient id="roseGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f43f5e" />
-                <stop offset="100%" stopColor="#fb7185" />
-              </linearGradient>
-            </defs>
+      {/* Main Layout: Radial Chart + Values + Nature Breakdown */}
+      <div className="completion-radial-body">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+          {/* Radial SVG Gauge */}
+          <div style={{ position: 'relative', width: '144px', height: '144px', flexShrink: 0 }}>
+            <svg width="144" height="144" viewBox="0 0 144 144" style={{ transform: 'rotate(-90deg)' }}>
+              <defs>
+                <linearGradient id="emeraldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#10b981" />
+                  <stop offset="100%" stopColor="#34d399" />
+                </linearGradient>
+                <linearGradient id="amberGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#f59e0b" />
+                  <stop offset="100%" stopColor="#fbbf24" />
+                </linearGradient>
+                <linearGradient id="roseGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#f43f5e" />
+                  <stop offset="100%" stopColor="#fb7185" />
+                </linearGradient>
+              </defs>
 
-            {/* Background Track */}
-            <circle
-              cx="72"
-              cy="72"
-              r={radius}
-              stroke="rgba(255, 255, 255, 0.07)"
-              strokeWidth="12"
-              fill="transparent"
-            />
+              {/* Background Track */}
+              <circle
+                cx="72"
+                cy="72"
+                r={radius}
+                stroke="var(--bg-track)"
+                strokeWidth="12"
+                fill="transparent"
+              />
 
-            {/* Progress Arc */}
-            <circle
-              cx="72"
-              cy="72"
-              r={radius}
-              stroke={gaugeGradient}
-              strokeWidth="12"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              fill="transparent"
-              style={{ transition: 'stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1)' }}
-            />
-          </svg>
+              {/* Progress Arc */}
+              <circle
+                cx="72"
+                cy="72"
+                r={radius}
+                stroke={gaugeGradient}
+                strokeWidth="12"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                fill="transparent"
+                style={{ transition: 'stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1)' }}
+              />
+            </svg>
 
-          {/* Center text inside radial donut */}
-          <div 
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              pointerEvents: 'none'
-            }}
-          >
-            <span 
-              className="font-mono"
+            {/* Center text inside radial donut */}
+            <div
               style={{
-                fontSize: '1.45rem',
-                fontWeight: 900,
-                color: gaugeColor,
-                lineHeight: 1
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                pointerEvents: 'none'
               }}
             >
-              {percentSpent}%
-            </span>
-            <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '2px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {isOverbudget ? 'Sobregiro' : 'Consumido'}
-            </span>
-          </div>
-        </div>
-
-        {/* Legend / Key Figures */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Gastado a la fecha</div>
-            <div className="font-mono" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-              <CompactMoney val={totalSpent} currency={budget.currency} />
+              <span
+                className="font-mono"
+                style={{
+                  fontSize: '1.45rem',
+                  fontWeight: 900,
+                  color: hasFund ? gaugeColor : 'var(--text-muted)',
+                  lineHeight: 1
+                }}
+              >
+                {hasFund ? `${percentAssigned}%` : '—'}
+              </span>
+              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '3px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {!hasFund ? 'Sin fondo' : isOverFund ? 'Excedido' : 'Asignado'}
+              </span>
             </div>
           </div>
 
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Límite presupuestado</div>
-            <div className="font-mono" style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              <CompactMoney val={totalBudgeted} currency={budget.currency} />
+          {/* Legend / Key Figures */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Fondo / Meta disponible</div>
+              <div className="font-mono" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <CompactMoney val={fundTotal} currency={budget.currency} />
+              </div>
             </div>
-          </div>
 
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-              {isOverbudget ? 'Monto Excedido' : 'Saldo Restante'}
+            <div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Total presupuestado</div>
+              <div className="font-mono" style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                <CompactMoney val={totalBudgeted} currency={budget.currency} />
+              </div>
             </div>
-            <div 
-              className="font-mono" 
-              style={{ 
-                fontSize: '0.98rem', 
-                fontWeight: 800, 
-                color: isOverbudget ? 'var(--accent-rose)' : 'var(--accent-emerald-light)' 
-              }}
-            >
-              <CompactMoney val={Math.abs(remaining)} currency={budget.currency} prefix={isOverbudget ? '-' : ''} />
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Nature Breakdown Mini-Pills (Regla 50/30/20) */}
-      <div 
-        style={{
-          borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-          paddingTop: '12px',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: '8px'
-        }}
-      >
-        {Object.entries(natureBreakdown).map(([key, item]) => {
-          const ItemIcon = item.icon;
-          const sharePercent = totalBudgeted > 0 ? Math.round((item.budgeted / totalBudgeted) * 100) : 0;
-          return (
-            <div 
-              key={key} 
-              style={{
-                background: 'rgba(0, 0, 0, 0.2)',
-                borderRadius: '8px',
-                padding: '6px 8px',
-                border: `1px solid rgba(255, 255, 255, 0.04)`
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                <ItemIcon size={12} style={{ color: item.color }} />
-                <span style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  {key === 'no_esencial' ? 'No Esencial' : key === 'ahorro' ? 'Ahorro' : 'Esencial'}
-                </span>
-                {totalBudgeted > 0 && (
-                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>
-                    {sharePercent}%
-                  </span>
+            <div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                {!hasFund
+                  ? 'Por asignar'
+                  : isOverFund
+                    ? 'Te pasaste por'
+                    : unallocated === 0
+                      ? 'Estado'
+                      : 'Te queda por asignar'}
+              </div>
+              <div
+                className="font-mono"
+                style={{
+                  fontSize: '0.98rem',
+                  fontWeight: 800,
+                  color: !hasFund
+                    ? 'var(--text-muted)'
+                    : isOverFund
+                      ? 'var(--accent-rose)'
+                      : 'var(--accent-emerald-light)'
+                }}
+              >
+                {!hasFund ? (
+                  'Define tu fondo'
+                ) : unallocated === 0 ? (
+                  '¡Cuadrado al 100%!'
+                ) : (
+                  <CompactMoney
+                    val={Math.abs(unallocated)}
+                    currency={budget.currency}
+                    prefix={isOverFund ? '-' : ''}
+                  />
                 )}
               </div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: item.color, fontFamily: 'monospace' }}>
-                <CompactMoney val={item.spent} currency={budget.currency} />
-              </div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                de <CompactMoney val={item.budgeted} currency={budget.currency} />
-              </div>
             </div>
-          );
-        })}
+          </div>
+        </div>
+
+        {/* Nature Breakdown Mini-Pills (Regla 50/30/20) */}
+        <div className="completion-radial-breakdown">
+          {Object.entries(natureBreakdown).map(([key, item]) => {
+            const ItemIcon = item.icon;
+            const sharePercent = shareBase > 0 ? Math.round((item.budgeted / shareBase) * 100) : 0;
+            return (
+              <div
+                key={key}
+                style={{
+                  background: 'var(--bg-subtle)',
+                  borderRadius: '10px',
+                  padding: '10px 12px',
+                  border: '1px solid var(--border-subtle)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                  <ItemIcon size={13} style={{ color: item.color, flexShrink: 0 }} />
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    {item.label}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: item.color, fontFamily: 'monospace' }}>
+                  <CompactMoney val={item.budgeted} currency={budget.currency} />
+                </div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {sharePercent}% (meta {item.target})
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

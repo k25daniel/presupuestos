@@ -42,7 +42,7 @@ export function LoginScreen({ onLoginSuccess, externalError = '' }) {
           width: '100%',
           padding: '38px 30px',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.6)',
+          boxShadow: 'var(--shadow-md)',
           border: '1px solid var(--border-highlight)',
           textAlign: 'center'
         }}
@@ -144,14 +144,14 @@ export function LoginScreen({ onLoginSuccess, externalError = '' }) {
                 gap: '12px',
                 padding: '14px 18px',
                 borderRadius: '12px',
-                border: '1px solid rgba(255, 255, 255, 0.16)',
+                border: '1px solid var(--border-highlight)',
                 background: '#ffffff',
                 color: '#0f172a',
                 fontWeight: 700,
                 fontSize: '0.95rem',
                 cursor: isLoading ? 'wait' : 'pointer',
                 transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.28)',
+                boxShadow: 'var(--shadow-sm)',
                 opacity: isLoading ? 0.75 : 1
               }}
             >

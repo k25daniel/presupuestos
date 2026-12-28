@@ -34,6 +34,8 @@ export function BudgetTabs({
         const isActive = b.id === activeBudgetId;
         const sym = b.currency === 'USD' ? '$' : '₡';
         const IconComponent = ICON_MAP[b.icon] || Folder;
+        const fund = Number(b.incomeEstimate) || 0;
+        const budgeted = Number(b.totalBudgeted) || 0;
 
         return (
           <div
@@ -59,7 +61,7 @@ export function BudgetTabs({
               width: '28px',
               height: '28px',
               borderRadius: 'var(--radius-sm)',
-              background: isActive ? 'var(--accent-bg)' : 'rgba(255,255,255,0.04)',
+              background: isActive ? 'var(--accent-bg)' : 'var(--bg-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -70,7 +72,7 @@ export function BudgetTabs({
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? '#f8fafc' : 'inherit' }}>
+                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? 'var(--text-primary)' : 'inherit' }}>
                   {b.name}
                 </span>
 
@@ -85,12 +87,12 @@ export function BudgetTabs({
                       borderRadius: '8px',
                       fontSize: '0.66rem',
                       fontWeight: 700,
-                      backgroundColor: 'rgba(245, 158, 11, 0.2)',
-                      color: '#fbbf24',
+                      backgroundColor: 'var(--accent-amber-bg)',
+                      color: 'var(--accent-amber)',
                       border: '1px solid rgba(245, 158, 11, 0.35)'
                     }}
                   >
-                    <Star size={10} fill="#fbbf24" />
+                    <Star size={10} fill="currentColor" />
                     <span>Principal</span>
                   </span>
                 )}
@@ -106,7 +108,7 @@ export function BudgetTabs({
                       borderRadius: '8px',
                       fontSize: '0.68rem',
                       fontWeight: 700,
-                      backgroundColor: 'rgba(99, 102, 241, 0.25)',
+                      backgroundColor: 'var(--accent-indigo-bg)',
                       color: 'var(--accent-indigo)',
                       border: '1px solid rgba(99, 102, 241, 0.4)'
                     }}
@@ -117,7 +119,9 @@ export function BudgetTabs({
                 )}
               </div>
               <div style={{ fontSize: '0.75rem', opacity: 0.85, fontFamily: 'monospace' }}>
-                {sym} {(b.totalSpent || 0).toLocaleString('es-CR')} / {sym} {(b.totalBudgeted || 0).toLocaleString('es-CR')}
+                {fund > 0
+                  ? `${sym} ${budgeted.toLocaleString('es-CR')} / ${sym} ${fund.toLocaleString('es-CR')}`
+                  : `${sym} ${budgeted.toLocaleString('es-CR')} presupuestado`}
               </div>
             </div>
 

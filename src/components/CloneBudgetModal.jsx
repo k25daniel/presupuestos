@@ -121,7 +121,7 @@ export function CloneBudgetModal({
           </div>
 
           <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--bg-subtle)',
             padding: '12px 14px',
             borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--border-subtle)',
@@ -131,7 +131,7 @@ export function CloneBudgetModal({
           }}>
             ℹ️ <strong style={{ color: 'var(--text-primary)' }}>¿Qué se conserva?</strong>
             <br />
-            Se transferirán todas las categorías, subcategorías, montos proyectados y colaboradores compartidos. Los gastos del nuevo mes iniciarán en ₡0.
+            Se copiarán tu Fondo / Meta, todas las categorías, subcategorías, montos presupuestados y colaboradores compartidos para el nuevo mes.
           </div>
 
           <div className="modal-footer" style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

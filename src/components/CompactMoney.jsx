@@ -65,7 +65,7 @@ export function CompactMoney({
         display: 'inline-flex',
         alignItems: 'baseline',
         gap: '2px',
-        borderBottom: isLarge && !showExact ? '1px dotted rgba(255, 255, 255, 0.25)' : 'none',
+        borderBottom: isLarge && !showExact ? '1px dotted var(--border-highlight)' : 'none',
         transition: 'all 0.15s ease',
         ...style
       }}

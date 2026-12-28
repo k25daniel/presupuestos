@@ -5,16 +5,17 @@ export const PALETTES = [
   { id: 'emerald', name: 'Esmeralda', hex: '#10b981', desc: 'Fresco y financiero' },
   { id: 'indigo', name: 'Zafiro Índigo', hex: '#6366f1', desc: 'Moderno y profesional' },
   { id: 'cyan', name: 'Océano Cyan', hex: '#0ea5e9', desc: 'Cristalino y ágil' },
-  { id: 'monochrome', name: 'Obsidiana Nórdico', hex: '#e2e8f0', desc: 'Ultra minimalista y sobrio' },
+  { id: 'monochrome', name: 'Monocromo', hex: '#64748b', desc: 'Ultra minimalista y sobrio' },
   { id: 'rose', name: 'Rosa Atardecer', hex: '#f43f5e', desc: 'Vibrante y dinámico' },
   { id: 'amber', name: 'Ámbar Dorado', hex: '#f59e0b', desc: 'Cálido y distinguido' },
   { id: 'violet', name: 'Amatista', hex: '#a855f7', desc: 'Distinguido y elegante' },
 ];
 
 export const THEMES = [
-  { id: 'slate', name: 'Grafito', desc: 'Gris oscuro refinado', hex: '#090d16' },
-  { id: 'oled', name: 'Negro OLED', desc: 'Puro negro para celulares', hex: '#000000' },
-  { id: 'navy', name: 'Noche Marina', desc: 'Azul medianoche profundo', hex: '#080e1a' },
+  { id: 'light', name: 'Modo Claro', desc: 'Limpio y luminoso', hex: '#f4f6f9', isLight: true },
+  { id: 'slate', name: 'Oscuro Grafito', desc: 'Gris oscuro refinado', hex: '#090d16', isLight: false },
+  { id: 'oled', name: 'Negro OLED', desc: 'Negro puro para celulares', hex: '#000000', isLight: false },
+  { id: 'navy', name: 'Noche Marina', desc: 'Azul medianoche profundo', hex: '#080e1a', isLight: false },
 ];
 
 export const DENSITIES = [
@@ -49,12 +50,27 @@ export function useTheme(currentUser, onUserUpdated) {
     return currentUser?.preferences?.density || 'comfortable';
   });
 
+  const [lastDarkTheme, setLastDarkTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.theme && parsed.theme !== 'light') return parsed.theme;
+        if (parsed.lastDarkTheme) return parsed.lastDarkTheme;
+      }
+    } catch (e) {}
+    return 'slate';
+  });
+
+  const isLightMode = theme === 'light';
+
   // Aplicar inmediatamente atributos CSS en document.documentElement
   const applyDOMTheme = useCallback((currentTheme, currentAccent, currentDensity) => {
     const root = document.documentElement;
     root.setAttribute('data-theme', currentTheme);
     root.setAttribute('data-accent', currentAccent);
     root.setAttribute('data-density', currentDensity);
+    root.style.colorScheme = currentTheme === 'light' ? 'light' : 'dark';
   }, []);
 
   // Efecto inicial y reactivo
@@ -77,14 +93,16 @@ export function useTheme(currentUser, onUserUpdated) {
     const nextAccent = newPrefs.accent !== undefined ? newPrefs.accent : accent;
     const nextTheme = newPrefs.theme !== undefined ? newPrefs.theme : theme;
     const nextDensity = newPrefs.density !== undefined ? newPrefs.density : density;
+    const nextLastDark = nextTheme !== 'light' ? nextTheme : lastDarkTheme;
 
     setAccent(nextAccent);
     setTheme(nextTheme);
     setDensity(nextDensity);
+    if (nextTheme !== 'light') setLastDarkTheme(nextTheme);
     applyDOMTheme(nextTheme, nextAccent, nextDensity);
 
     // Guardar en localStorage de inmediato
-    const payload = { accent: nextAccent, theme: nextTheme, density: nextDensity };
+    const payload = { accent: nextAccent, theme: nextTheme, density: nextDensity, lastDarkTheme: nextLastDark };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {}
@@ -92,7 +110,9 @@ export function useTheme(currentUser, onUserUpdated) {
     // Sincronizar con servidor si hay usuario activo
     if (currentUser) {
       try {
-        const updated = await api.updateUserPreferences({ preferences: payload });
+        const updated = await api.updateUserPreferences({
+          preferences: { accent: nextAccent, theme: nextTheme, density: nextDensity }
+        });
         if (onUserUpdated && updated) {
           onUserUpdated(updated);
         }
@@ -102,10 +122,16 @@ export function useTheme(currentUser, onUserUpdated) {
     }
   };
 
+  const toggleLightDark = () => {
+    updateSettings({ theme: isLightMode ? (lastDarkTheme || 'slate') : 'light' });
+  };
+
   return {
     accent,
     theme,
     density,
+    isLightMode,
+    toggleLightDark,
     updateSettings,
     palettes: PALETTES,
     themes: THEMES,
