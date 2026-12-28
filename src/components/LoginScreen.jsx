@@ -1,405 +1,224 @@
-import React, { useState, useEffect } from 'react';
-import { Wallet, Lock, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Wallet, ShieldCheck, AlertCircle, Loader2, Lock } from 'lucide-react';
 import { api } from '../services/api';
 
-const DEFAULT_PROFILES = [
-  { id: 'usr_kevin', name: 'Kevin', avatar: '👨‍💼', role: 'admin', defaultPin: '1234' },
-  { id: 'usr_esposa', name: 'Esposa', avatar: '👩‍💼', role: 'admin', defaultPin: '5678' }
-];
-
-export function LoginScreen({ onLoginSuccess }) {
-  const [profiles, setProfiles] = useState(DEFAULT_PROFILES);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [pin, setPin] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
+export function LoginScreen({ onLoginSuccess, externalError = '' }) {
+  const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [success, setSuccess] = useState(false);
+  const configured = api.isConfigured();
+  const displayError = errorMsg || externalError;
 
-  useEffect(() => {
-    // Cargar perfiles configurados desde Sheets
-    async function load() {
-      try {
-        const fetched = await api.getProfiles();
-        if (fetched && fetched.length > 0) {
-          setProfiles(fetched);
-        }
-      } catch (e) {
-        // Mantiene perfiles por defecto
-      }
-    }
-    load();
-  }, []);
-
-  // Manejo de teclado físico
-  useEffect(() => {
-    if (!selectedUser || isVerifying || success) return;
-
-    const handleKeyDown = (e) => {
-      if (/^[0-9]$/.test(e.key)) {
-        if (pin.length < 4) {
-          setPin(prev => prev + e.key);
-        }
-      } else if (e.key === 'Backspace') {
-        setPin(prev => prev.slice(0, -1));
-      } else if (e.key === 'Escape') {
-        setSelectedUser(null);
-        setPin('');
-        setErrorMsg('');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedUser, pin, isVerifying, success]);
-
-  // Verificación automática al completar 4 dígitos
-  useEffect(() => {
-    if (pin.length === 4 && selectedUser && !isVerifying) {
-      handlePinSubmit(pin);
-    }
-  }, [pin, selectedUser]);
-
-  const handleSelectProfile = (profile) => {
-    setSelectedUser(profile);
-    setPin('');
-    setErrorMsg('');
-  };
-
-  const handleKeyPress = (num) => {
-    if (pin.length < 4 && !isVerifying) {
-      setPin(prev => prev + num);
-      setErrorMsg('');
-    }
-  };
-
-  const handleDeleteDigit = () => {
-    setPin(prev => prev.slice(0, -1));
-    setErrorMsg('');
-  };
-
-  const handleClearPin = () => {
-    setPin('');
-    setErrorMsg('');
-  };
-
-  const handlePinSubmit = async (pinToVerify) => {
-    setIsVerifying(true);
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
     setErrorMsg('');
     try {
-      const user = await api.loginWithPin(selectedUser.id, pinToVerify);
-      setSuccess(true);
-      setTimeout(() => {
+      const user = await api.loginWithGooglePopup();
+      if (user && onLoginSuccess) {
         onLoginSuccess(user);
-      }, 350);
+      }
     } catch (err) {
-      setErrorMsg(err.message || 'Código incorrecto. Intenta de nuevo.');
-      setPin('');
+      setErrorMsg(err?.message || 'No se pudo iniciar sesión con Google.');
     } finally {
-      setIsVerifying(false);
+      setIsLoading(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '24px',
-      position: 'relative'
-    }}>
-      <div className="glass-panel" style={{
-        maxWidth: '420px',
-        width: '100%',
-        padding: '36px 30px',
-        borderRadius: 'var(--radius-lg)',
-        boxShadow: '0 25px 60px rgba(0,0,0,0.6)',
-        border: '1px solid var(--border-highlight)',
-        textAlign: 'center'
-      }}>
-        {/* Encabezado */}
-        <div style={{
-          width: '60px',
-          height: '60px',
-          borderRadius: '20px',
-          background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px auto',
-          color: '#ffffff',
-          boxShadow: '0 8px 24px rgba(16, 185, 129, 0.35)'
-        }}>
-          <Wallet size={30} strokeWidth={2.5} />
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px',
+        position: 'relative',
+        background: 'var(--bg-main)'
+      }}
+    >
+      <div
+        className="glass-panel"
+        style={{
+          maxWidth: '430px',
+          width: '100%',
+          padding: '38px 30px',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.6)',
+          border: '1px solid var(--border-highlight)',
+          textAlign: 'center'
+        }}
+      >
+        <div
+          style={{
+            width: '62px',
+            height: '62px',
+            borderRadius: '20px',
+            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 18px auto',
+            color: '#ffffff',
+            boxShadow: '0 8px 24px rgba(16, 185, 129, 0.35)'
+          }}
+        >
+          <Wallet size={30} />
         </div>
 
-        <h1 style={{
-          fontSize: '1.55rem',
-          fontWeight: 800,
-          letterSpacing: '-0.02em',
-          marginBottom: '6px',
-          color: 'var(--text-primary)'
-        }}>
+        <h1
+          style={{
+            fontSize: '1.55rem',
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
+            marginBottom: '8px',
+            color: 'var(--text-primary)'
+          }}
+        >
           Presupuesto Inteligente
         </h1>
 
-        {!selectedUser ? (
-          /* PASO 1: Selección de Perfil */
-          <div>
-            <p style={{
-              fontSize: '0.88rem',
-              color: 'var(--text-secondary)',
-              marginBottom: '26px'
-            }}>
-              ¿Quién va a usar el presupuesto?
+        <p
+          style={{
+            fontSize: '0.88rem',
+            color: 'var(--text-secondary)',
+            marginBottom: '26px',
+            lineHeight: 1.5
+          }}
+        >
+          Acceso privado protegido con tu cuenta de Google y Cloud Firestore.
+        </p>
+
+        {!configured ? (
+          <div
+            style={{
+              background: 'rgba(245, 158, 11, 0.12)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              borderRadius: '12px',
+              padding: '16px',
+              textAlign: 'left',
+              color: '#fcd34d',
+              fontSize: '0.82rem',
+              lineHeight: 1.5
+            }}
+          >
+            <div style={{ fontWeight: 700, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <AlertCircle size={16} />
+              <span>Configuración de Firebase pendiente</span>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
+              Agrega tus claves <code>VITE_FIREBASE_*</code> en los <strong>Secrets de GitHub</strong> (o en tu archivo local <code>.env</code>) para activar el inicio de sesión con Google.
             </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {profiles.map(p => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectProfile(p)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '16px 20px',
-                    borderRadius: '16px',
-                    background: 'rgba(255, 255, 255, 0.04)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    transition: 'all 0.18s ease',
-                    textAlign: 'left'
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.background = 'rgba(16, 185, 129, 0.12)';
-                    e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.35)';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)';
-                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <div style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '14px',
-                      background: p.id === 'usr_kevin' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(244, 63, 94, 0.2)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1.6rem'
-                    }}>
-                      {p.avatar || (p.id === 'usr_kevin' ? '👨‍💼' : '👩‍💼')}
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
-                        {p.name}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Toca para ingresar con código
-                      </div>
-                    </div>
-                  </div>
-
-                  <Lock size={18} style={{ color: 'var(--text-muted)' }} />
-                </button>
-              ))}
-            </div>
-
-            <div style={{
-              marginTop: '28px',
-              padding: '10px 14px',
-              borderRadius: '10px',
-              background: 'rgba(255, 255, 255, 0.02)',
-              fontSize: '0.78rem',
-              color: 'var(--text-muted)'
-            }}>
-              🔒 Tu sesión se mantendrá activa automáticamente en este dispositivo.
-            </div>
           </div>
         ) : (
-          /* PASO 2: Ingreso de Código (PIN) */
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '1.8rem' }}>{selectedUser.avatar || '👤'}</span>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {selectedUser.name}
-              </h2>
-            </div>
-
-            <p style={{
-              fontSize: '0.84rem',
-              color: 'var(--text-secondary)',
-              marginBottom: '20px'
-            }}>
-              Ingresa tu código de 4 dígitos
-            </p>
-
-            {/* Círculos del PIN */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: '14px',
-              marginBottom: '22px'
-            }}>
-              {[0, 1, 2, 3].map(idx => (
-                <div
-                  key={idx}
-                  style={{
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    background: idx < pin.length
-                      ? (success ? '#10b981' : 'var(--accent-color)')
-                      : 'rgba(255, 255, 255, 0.12)',
-                    border: '2px solid ' + (idx < pin.length ? 'var(--accent-color)' : 'rgba(255, 255, 255, 0.25)'),
-                    boxShadow: idx < pin.length ? '0 0 12px var(--accent-color)' : 'none',
-                    transition: 'all 0.15s ease'
-                  }}
-                />
-              ))}
-            </div>
-
-            {errorMsg && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                color: '#fca5a5',
-                fontSize: '0.82rem',
-                marginBottom: '16px'
-              }}>
-                <AlertCircle size={15} />
-                <span>{errorMsg}</span>
+          <>
+            {displayError && (
+              <div
+                style={{
+                  background: 'rgba(244, 63, 94, 0.12)',
+                  border: '1px solid rgba(244, 63, 94, 0.35)',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  marginBottom: '20px',
+                  color: '#fda4af',
+                  fontSize: '0.82rem',
+                  textAlign: 'left',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  lineHeight: 1.45
+                }}
+              >
+                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{displayError}</span>
               </div>
             )}
 
-            {/* Teclado Numérico */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '12px',
-              maxWidth: '280px',
-              margin: '0 auto 18px auto'
-            }}>
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(num => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => handleKeyPress(num)}
-                  disabled={isVerifying}
-                  style={{
-                    height: '56px',
-                    borderRadius: '16px',
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    color: '#ffffff',
-                    fontSize: '1.35rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.12s ease'
-                  }}
-                  onMouseDown={e => { e.currentTarget.style.background = 'rgba(16, 185, 129, 0.25)'; }}
-                  onMouseUp={e => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; }}
-                >
-                  {num}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={handleClearPin}
-                disabled={isVerifying}
-                style={{
-                  height: '56px',
-                  borderRadius: '16px',
-                  background: 'transparent',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                C
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleKeyPress('0')}
-                disabled={isVerifying}
-                style={{
-                  height: '56px',
-                  borderRadius: '16px',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  fontSize: '1.35rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-              >
-                0
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDeleteDigit}
-                disabled={isVerifying}
-                style={{
-                  height: '56px',
-                  borderRadius: '16px',
-                  background: 'transparent',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  color: 'var(--text-secondary)',
-                  fontSize: '1.1rem',
-                  cursor: 'pointer'
-                }}
-              >
-                ⌫
-              </button>
-            </div>
-
-            {/* Botón para cambiar de perfil */}
             <button
               type="button"
-              onClick={() => { setSelectedUser(null); setPin(''); setErrorMsg(''); }}
+              onClick={handleGoogleLogin}
+              disabled={isLoading}
               style={{
-                display: 'inline-flex',
+                width: '100%',
+                display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                padding: '6px 12px'
+                justifyContent: 'center',
+                gap: '12px',
+                padding: '14px 18px',
+                borderRadius: '12px',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                background: '#ffffff',
+                color: '#0f172a',
+                fontWeight: 700,
+                fontSize: '0.95rem',
+                cursor: isLoading ? 'wait' : 'pointer',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.28)',
+                opacity: isLoading ? 0.75 : 1
               }}
             >
-              <ArrowLeft size={14} />
-              <span>Cambiar de usuario</span>
+              {isLoading ? (
+                <>
+                  <Loader2 size={20} className="animate-spin" style={{ color: '#059669' }} />
+                  <span>Verificando cuenta...</span>
+                </>
+              ) : (
+                <>
+                  <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+                    <path
+                      fill="#EA4335"
+                      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                    />
+                    <path
+                      fill="#4285F4"
+                      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                    />
+                  </svg>
+                  <span>Continuar con Google</span>
+                </>
+              )}
             </button>
-
-            <div style={{
-              marginTop: '16px',
-              fontSize: '0.74rem',
-              color: 'var(--text-muted)'
-            }}>
-              Código inicial: <strong>1234</strong> (Kevin) &bull; <strong>5678</strong> (Esposa)
-            </div>
-          </div>
+          </>
         )}
+
+        <div
+          style={{
+            marginTop: '24px',
+            paddingTop: '18px',
+            borderTop: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            fontSize: '0.76rem',
+            color: 'var(--text-muted)'
+          }}
+        >
+          <ShieldCheck size={15} style={{ color: '#10b981', flexShrink: 0 }} />
+          <span>Acceso restringido exclusivamente a tu cuenta Gmail autorizada</span>
+        </div>
+
+        <div
+          style={{
+            marginTop: '8px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '5px',
+            fontSize: '0.72rem',
+            color: 'var(--text-muted)',
+            opacity: 0.75
+          }}
+        >
+          <Lock size={12} />
+          <span>Protegido por Reglas de Seguridad de Firebase</span>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// =========================================================================
+// Reglas de Seguridad de Cloud Firestore - Presupuesto Inteligente
+// =========================================================================
+// Copia y pega este archivo en:
+// Consola de Firebase -> Firestore Database -> Reglas (Rules) -> Publicar
+//
+// Garantiza a nivel de servidor de Google que ÚNICAMENTE tu cuenta de Gmail
+// verificada puede leer o modificar cualquier presupuesto, gasto o ajuste.
+// =========================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthorizedOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          "k25daniel@gmail.com"
+          // Si deseas darle acceso a tu esposa en el futuro, agrega su correo aquí:
+          // , "correo_esposa@gmail.com"
+        ];
+    }
+
+    // Colecciones de la aplicación
+    match /budgets/{budgetId} {
+      allow read, write: if isAuthorizedOwner();
+    }
+
+    match /vouchers/{voucherId} {
+      allow read, write: if isAuthorizedOwner();
+    }
+
+    match /rules/{ruleId} {
+      allow read, write: if isAuthorizedOwner();
+    }
+
+    match /users/{userId} {
+      allow read, write: if isAuthorizedOwner();
+    }
+
+    match /settings/{docId} {
+      allow read, write: if isAuthorizedOwner();
+    }
+
+    // Bloqueo por defecto para cualquier otra colección
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

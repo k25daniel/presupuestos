@@ -1,15 +1,15 @@
 {
   "name": "pruebas-presupuestos",
   "version": "1.0.0",
-  "description": "Presupuesto Inteligente - Google Apps Script & Google Sheets",
+  "description": "Presupuesto Inteligente - GitHub Pages & Firebase",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:gas": "node scripts/bundle-gas.js",
-    "deploy:gas": "npm run build:gas && cd gas && clasp push -f && clasp deploy"
+    "preview": "vite preview"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "lucide-react": "^1.45.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

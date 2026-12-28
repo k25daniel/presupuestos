@@ -473,24 +473,22 @@ export function ProfileCustomizationModal({
             </label>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  onClose();
-                  onOpenChangePin();
-                }}
+              <div
                 style={{
-                  width: '100%',
-                  justifyContent: 'flex-start',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
                   padding: '12px 14px',
                   borderRadius: 'var(--radius-md)',
-                  fontSize: '0.88rem'
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  border: '1px solid rgba(16, 185, 129, 0.25)',
+                  color: '#34d399',
+                  fontSize: '0.84rem'
                 }}
               >
-                <Lock size={16} style={{ color: 'var(--accent-color)' }} />
-                <span>Cambiar PIN / Contraseña</span>
-              </button>
+                <ShieldCheck size={17} style={{ flexShrink: 0 }} />
+                <span>Sesión protegida con Google Auth & Firebase</span>
+              </div>
 
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { api, isGAS, safeStorageGet } from './services/api';
+import { api } from './services/api';
 import { Navbar } from './components/Navbar';
 import { BudgetStoriesBar } from './components/BudgetStoriesBar';
 import { BudgetTabs } from './components/BudgetTabs';
@@ -14,7 +14,6 @@ import { ShareBudgetModal } from './components/ShareBudgetModal';
 import { ExpenseHistoryModal } from './components/ExpenseHistoryModal';
 import { CloneBudgetModal } from './components/CloneBudgetModal';
 import { LoginScreen } from './components/LoginScreen';
-import { ChangePinModal } from './components/ChangePinModal';
 import { ProfileCustomizationModal } from './components/ProfileCustomizationModal';
 import { useTheme } from './hooks/useTheme';
 import { Loader2, Wallet, Plus, Copy, Sparkles, Receipt } from 'lucide-react';
@@ -51,15 +50,10 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [prevMonthBudgets, setPrevMonthBudgets] = useState([]);
 
-  // Estado de Autenticación de Usuario (PIN Familiar)
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = safeStorageGet('budget_app_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
-  });
+  // Estado de Autenticación con Firebase Google Sign-In
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authError, setAuthError] = useState('');
 
   // Modales
   const [showCreateBudgetModal, setShowCreateBudgetModal] = useState(false);
@@ -71,7 +65,6 @@ export function App() {
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [initialExpenseData, setInitialExpenseData] = useState(null);
-  const [showChangePinModal, setShowChangePinModal] = useState(false);
   const [showProfileCustomizationModal, setShowProfileCustomizationModal] = useState(false);
 
   const themeState = useTheme(currentUser, setCurrentUser);
@@ -113,14 +106,22 @@ export function App() {
     }
   }, [currentMonth]);
 
+  // Escuchar sesión persistida de Firebase Authentication
   useEffect(() => {
-    const handleExpired = () => {
-      setCurrentUser(null);
-    };
-    window.addEventListener('auth:expired', handleExpired);
-    return () => {
-      window.removeEventListener('auth:expired', handleExpired);
-    };
+    const unsubscribe = api.subscribeAuth(
+      (user) => {
+        setCurrentUser(user);
+        setAuthChecking(false);
+        if (user) {
+          setAuthError('');
+        }
+      },
+      (errMessage) => {
+        setAuthError(errMessage);
+        setAuthChecking(false);
+      }
+    );
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -129,32 +130,18 @@ export function App() {
     }
   }, [loadData, currentUser]);
 
-  // Sincronización en tiempo real: sondeo adaptativo (cada 45s en Apps Script para cuidar cuotas de Google, cada 7s en local)
+  // Sincronización en tiempo real mediante Cloud Firestore (sin polling constante)
   useEffect(() => {
     if (!currentUser) return;
-    const isGAS = typeof window !== 'undefined' && Boolean(window.google && window.google.script && window.google.script.run);
-    const pollInterval = isGAS ? 45000 : 7000;
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadData();
-      }
-    }, pollInterval);
-    return () => clearInterval(interval);
-  }, [currentUser, loadData]);
-
-  // Sincronización inmediata al reenfocar la ventana del navegador
-  useEffect(() => {
-    if (!currentUser) return;
-    const handleFocus = () => {
+    const unsubscribe = api.subscribeRealtime(() => {
       loadData();
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
+    });
+    return () => unsubscribe();
   }, [currentUser, loadData]);
 
   const handleLoginSuccess = (user) => {
+    setAuthError('');
     setCurrentUser(user);
-    loadData();
   };
 
   const handleLogout = async () => {
@@ -381,9 +368,18 @@ export function App() {
     setRules(updated);
   };
 
-  // Si no está autenticado, mostrar pantalla de selección de Perfil y PIN
+  if (authChecking) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', height: '100vh', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-emerald)' }}>
+        <Loader2 className="animate-spin" size={38} />
+        <span style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>Verificando sesión segura...</span>
+      </div>
+    );
+  }
+
+  // Si no está autenticado, mostrar pantalla de inicio de sesión con Google
   if (!currentUser) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    return <LoginScreen onLoginSuccess={handleLoginSuccess} externalError={authError} />;
   }
 
   if (isLoading && budgets.length === 0) {
@@ -410,7 +406,6 @@ export function App() {
         onOpenExpenseHistory={() => setShowExpenseHistoryModal(true)}
         onOpenConnectSources={() => setShowConnectSourcesModal(true)}
         currentUser={currentUser}
-        onOpenChangePin={() => setShowChangePinModal(true)}
         onOpenProfileCustomization={() => setShowProfileCustomizationModal(true)}
         onLogout={handleLogout}
         onSwitchUser={handleSwitchUser}
@@ -640,18 +635,12 @@ export function App() {
         />
       )}
 
-      {/* MODAL CAMBIAR PIN */}
-      {showChangePinModal && (
-        <ChangePinModal onClose={() => setShowChangePinModal(false)} />
-      )}
-
       {/* MODAL PERSONALIZACIÓN DE PERFIL Y TEMA */}
       {showProfileCustomizationModal && (
         <ProfileCustomizationModal
           currentUser={currentUser}
           themeState={themeState}
           onClose={() => setShowProfileCustomizationModal(false)}
-          onOpenChangePin={() => setShowChangePinModal(true)}
           onLogout={handleLogout}
           onUserUpdated={setCurrentUser}
         />

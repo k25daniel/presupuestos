@@ -635,18 +635,6 @@ export function Navbar({
                 className="mobile-menu-item"
                 onClick={() => {
                   setShowMobileMenu(false);
-                  onOpenChangePin();
-                }}
-              >
-                <Lock size={20} style={{ color: 'var(--accent-cyan)' }} />
-                <span>Cambiar PIN / Clave de Seguridad</span>
-              </button>
-
-              <button
-                type="button"
-                className="mobile-menu-item"
-                onClick={() => {
-                  setShowMobileMenu(false);
                   onLogout();
                 }}
                 style={{

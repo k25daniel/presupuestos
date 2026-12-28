@@ -1,6 +1,30 @@
-const BASE_URL = '/api';
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  deleteDoc,
+  onSnapshot
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  isFirebaseConfigured,
+  isEmailAllowed,
+  ALLOWED_EMAILS
+} from './firebase';
 
 export const memoryStore = {};
+
 export function safeStorageGet(key) {
   try {
     return localStorage.getItem(key) || '';
@@ -26,336 +50,893 @@ export function safeStorageRemove(key) {
 }
 
 export function isGAS() {
-  if (typeof window === 'undefined') return false;
-  return Boolean(
-    (window.google && window.google.script && window.google.script.run) ||
-    window.location.hostname.includes('googleusercontent.com') ||
-    window.location.hostname.includes('script.google.com')
-  );
+  return false;
 }
 
-export async function callGAS(action, payload = {}) {
-  // Esperar activamente hasta 2s a que window.google.script.run esté disponible en el iframe
-  let retries = 0;
-  while (!window.google?.script?.run && retries < 40) {
-    await new Promise(r => setTimeout(r, 50));
-    retries++;
+function generateId(prefix) {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+}
+
+function normalizeMonth(val) {
+  if (!val || val === 'none') return 'none';
+  if (val instanceof Date) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
   }
-
-  if (!window.google?.script?.run) {
-    throw new Error('Google Apps Script API no disponible en este entorno');
+  const str = String(val).trim();
+  const match = str.match(/^(\d{4})[-/.](\d{1,2})/);
+  if (match) {
+    return `${match[1]}-${String(match[2]).padStart(2, '0')}`;
   }
+  return str;
+}
 
-  const enriched = { ...payload };
-  if (!enriched.userId) {
-    enriched.userId = getStoredUserId();
+function stripUndefined(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function requireAuth() {
+  if (!isFirebaseConfigured || !auth || !db) {
+    throw new Error('Firebase no está configurado. Revisa las variables de entorno.');
   }
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Debes iniciar sesión con tu cuenta de Google.');
+  }
+  if (!user.emailVerified || !isEmailAllowed(user.email)) {
+    throw new Error('Acceso denegado: tu cuenta de Google no está autorizada.');
+  }
+  return user;
+}
 
-  return new Promise((resolve, reject) => {
-    // Salvaguarda de 30 segundos para llamadas pesadas
-    const timer = setTimeout(() => {
-      reject(new Error(`Tiempo de espera agotado al ejecutar acción [${action}]`));
-    }, 30000);
+function getCategoriesByTemplate(template, currency) {
+  const isUSD = currency === 'USD';
+  const mult = isUSD ? 1 / 515 : 1;
+  const round = (val) => (isUSD ? Math.round(val * mult) : Math.round(val));
 
-    window.google.script.run
-      .withSuccessHandler((response) => {
-        clearTimeout(timer);
-        if (response && response.error) {
-          reject(new Error(response.error));
-        } else {
-          resolve(response);
+  switch (template) {
+    case 'hogar':
+      return [
+        {
+          id: 'cat_alimentacion',
+          name: 'Alimentación y Supermercado',
+          icon: 'ShoppingCart',
+          items: [
+            { id: 'it_super', name: 'Supermercado Mensual', budgeted: round(350000), nature: 'esencial' },
+            { id: 'it_feria', name: 'Feria del Agricultor', budgeted: round(60000), nature: 'esencial' },
+            { id: 'it_rest', name: 'Restaurantes y Salidas', budgeted: round(80000), nature: 'no_esencial' }
+          ]
+        },
+        {
+          id: 'cat_servicios',
+          name: 'Servicios Básicos del Hogar',
+          icon: 'Home',
+          items: [
+            { id: 'it_luz', name: 'Electricidad (CNFL / ICE)', budgeted: round(45000), nature: 'esencial' },
+            { id: 'it_agua', name: 'Agua potable (AyA)', budgeted: round(18000), nature: 'esencial' },
+            { id: 'it_net', name: 'Internet y Cable', budgeted: round(35000), nature: 'esencial' },
+            { id: 'it_tel', name: 'Telefonía Celular', budgeted: round(25000), nature: 'esencial' }
+          ]
+        },
+        {
+          id: 'cat_transporte',
+          name: 'Transporte y Vehículo',
+          icon: 'Car',
+          items: [
+            { id: 'it_gas', name: 'Combustible', budgeted: round(100000), nature: 'esencial' },
+            { id: 'it_peajes', name: 'Peajes / Quickpass', budgeted: round(15000), nature: 'esencial' },
+            { id: 'it_mant', name: 'Mantenimiento / Lavado', budgeted: round(25000), nature: 'esencial' }
+          ]
+        },
+        {
+          id: 'cat_ahorro',
+          name: 'Ahorro y Metas Familiares',
+          icon: 'PiggyBank',
+          items: [
+            { id: 'it_fondo', name: 'Fondo de Emergencia', budgeted: round(150000), nature: 'ahorro' },
+            { id: 'it_meta', name: 'Meta Vacaciones', budgeted: round(75000), nature: 'ahorro' }
+          ]
         }
-      })
-      .withFailureHandler((err) => {
-        clearTimeout(timer);
-        reject(new Error(err && err.message ? err.message : String(err)));
-      })
-      .handleClientRequest(action, enriched);
+      ];
+
+    case 'viaje':
+      return [
+        {
+          id: 'cat_vuelo_hotel',
+          name: 'Transporte y Hospedaje',
+          icon: 'Plane',
+          items: [
+            { id: 'it_vuelos', name: 'Boletos de Avión / Bus', budgeted: round(300000), nature: 'no_esencial' },
+            { id: 'it_hotel', name: 'Hotel / Airbnb', budgeted: round(250000), nature: 'no_esencial' },
+            { id: 'it_traslados', name: 'Taxis / Uber / Alquiler', budgeted: round(80000), nature: 'no_esencial' }
+          ]
+        },
+        {
+          id: 'cat_comidas_viaje',
+          name: 'Comidas y Bebidas',
+          icon: 'Utensils',
+          items: [
+            { id: 'it_comidas', name: 'Almuerzos y Cenas', budgeted: round(150000), nature: 'no_esencial' },
+            { id: 'it_snacks', name: 'Cafés y Snacks', budgeted: round(40000), nature: 'no_esencial' }
+          ]
+        },
+        {
+          id: 'cat_actividades',
+          name: 'Tours, Entradas y Compras',
+          icon: 'Gift',
+          items: [
+            { id: 'it_tours', name: 'Tours y Excursiones', budgeted: round(120000), nature: 'no_esencial' },
+            { id: 'it_recuerdos', name: 'Souvenirs y Compras', budgeted: round(50000), nature: 'no_esencial' }
+          ]
+        }
+      ];
+
+    case 'personal':
+      return [
+        {
+          id: 'cat_estilo_vida',
+          name: 'Estilo de Vida y Ocio',
+          icon: 'Coffee',
+          items: [
+            { id: 'it_salidas', name: 'Restaurantes y Cafeterías', budgeted: round(75000), nature: 'no_esencial' },
+            { id: 'it_cine', name: 'Cine y Eventos', budgeted: round(30000), nature: 'no_esencial' },
+            { id: 'it_streaming', name: 'Suscripciones (Netflix, Spotify)', budgeted: round(20000), nature: 'no_esencial' }
+          ]
+        },
+        {
+          id: 'cat_cuidado_personal',
+          name: 'Cuidado Personal y Ropa',
+          icon: 'ShoppingBag',
+          items: [
+            { id: 'it_ropa', name: 'Ropa y Calzado', budgeted: round(50000), nature: 'no_esencial' },
+            { id: 'it_barberia', name: 'Barbería / Salón', budgeted: round(25000), nature: 'esencial' }
+          ]
+        }
+      ];
+
+    case 'empty':
+    default:
+      return [
+        {
+          id: 'cat_general',
+          name: 'Gastos Generales',
+          icon: 'Folder',
+          items: [
+            { id: 'it_general_1', name: 'Varios / Imprevistos', budgeted: round(50000), nature: 'esencial' }
+          ]
+        }
+      ];
+  }
+}
+
+function computeEnrichedBudget(budget, userId, allVouchers, settings) {
+  if (!budget) return null;
+  settings = settings || {};
+
+  const budgetVouchers = (allVouchers || []).filter(
+    (v) => v.budgetId === budget.id && v.status === 'classified'
+  );
+
+  const now = new Date();
+  const currentCalYear = now.getFullYear();
+  const currentCalMonth = now.getMonth() + 1;
+  const currentCalDay = now.getDate();
+
+  let targetYear = currentCalYear;
+  let targetMonth = currentCalMonth;
+  let isCurrentMonth = true;
+
+  const normMonth = normalizeMonth(budget.month);
+
+  if (normMonth && normMonth !== 'none' && String(normMonth).includes('-')) {
+    const parts = String(normMonth).split('-');
+    targetYear = parseInt(parts[0], 10) || currentCalYear;
+    targetMonth = parseInt(parts[1], 10) || currentCalMonth;
+    isCurrentMonth = targetYear === currentCalYear && targetMonth === currentCalMonth;
+  }
+
+  const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  let currentDay = currentCalDay;
+  let daysRemaining = 1;
+  let daysElapsed = currentCalDay;
+
+  if (isCurrentMonth) {
+    currentDay = Math.min(currentCalDay, daysInMonth);
+    daysElapsed = currentDay;
+    daysRemaining = Math.max(daysInMonth - currentDay + 1, 1);
+  } else if (
+    targetYear < currentCalYear ||
+    (targetYear === currentCalYear && targetMonth < currentCalMonth)
+  ) {
+    currentDay = daysInMonth;
+    daysElapsed = daysInMonth;
+    daysRemaining = 0;
+  } else {
+    currentDay = 0;
+    daysElapsed = 0;
+    daysRemaining = daysInMonth;
+  }
+
+  const enrichedCategories = (budget.categories || []).map((cat) => {
+    let catBudgeted = 0;
+    let catSpent = 0;
+
+    const enrichedItems = (cat.items || []).map((item) => {
+      const bAmount = Number(item.budgeted) || 0;
+      catBudgeted += bAmount;
+
+      const itemVouchers = budgetVouchers.filter(
+        (v) => v.categoryId === cat.id && v.itemId === item.id
+      );
+
+      const itemSpent = itemVouchers.reduce((acc, v) => {
+        let amount = Number(v.amount) || 0;
+        if (v.currency && v.currency !== budget.currency) {
+          const rate = settings.exchangeRateUsdCrc || 515;
+          if (budget.currency === 'CRC' && v.currency === 'USD') amount *= rate;
+          else if (budget.currency === 'USD' && v.currency === 'CRC') amount /= rate;
+        }
+        return acc + amount;
+      }, 0);
+
+      catSpent += itemSpent;
+      const itemRemaining = bAmount - itemSpent;
+      const itemDailyAllowance =
+        daysRemaining > 0 && itemRemaining > 0
+          ? Math.round((itemRemaining / daysRemaining) * 100) / 100
+          : 0;
+
+      return {
+        ...item,
+        nature: item.nature || 'esencial',
+        budgeted: bAmount,
+        spent: itemSpent,
+        remaining: itemRemaining,
+        dailyAllowance: itemDailyAllowance,
+        daysRemaining,
+        vouchersCount: itemVouchers.length,
+        vouchers: itemVouchers
+      };
+    });
+
+    const catRemaining = catBudgeted - catSpent;
+    const catDailyAllowance =
+      daysRemaining > 0 && catRemaining > 0
+        ? Math.round((catRemaining / daysRemaining) * 100) / 100
+        : 0;
+
+    return {
+      ...cat,
+      totalBudgeted: catBudgeted,
+      totalSpent: catSpent,
+      remaining: catRemaining,
+      dailyAllowance: catDailyAllowance,
+      daysRemaining,
+      items: enrichedItems,
+      subcategories: enrichedItems,
+      vouchersCount: enrichedItems.reduce((acc, i) => acc + (i.vouchersCount || 0), 0)
+    };
   });
-}
 
-function getStoredToken() {
-  return safeStorageGet('budget_app_token');
-}
+  const totalBudgeted = enrichedCategories.reduce((acc, c) => acc + c.totalBudgeted, 0);
+  const totalSpent = enrichedCategories.reduce((acc, c) => acc + c.totalSpent, 0);
+  const remaining = totalBudgeted - totalSpent;
 
-function getStoredUserId() {
-  try {
-    const saved = safeStorageGet('budget_app_user');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return parsed.id || parsed.email || '';
-    }
-  } catch (e) {}
-  return '';
-}
-
-function saveAuthSession(user, token) {
-  if (user) {
-    safeStorageSet('budget_app_user', JSON.stringify(user));
+  let dailyAllowance = 0;
+  if (daysRemaining > 0 && remaining > 0) {
+    dailyAllowance = remaining / daysRemaining;
   }
-  if (token) {
-    safeStorageSet('budget_app_token', token);
-  }
-}
 
-function clearAuthSession() {
-  safeStorageRemove('budget_app_user');
-  safeStorageRemove('budget_app_token');
-}
+  const timeElapsedPercent =
+    daysInMonth > 0 ? Math.min(Math.round((daysElapsed / daysInMonth) * 100), 100) : 0;
+  const consumptionPercent =
+    totalBudgeted > 0 ? Math.round((totalSpent / totalBudgeted) * 100) : 0;
 
-function defaultHeaders(customHeaders = {}) {
-  const headers = { ...customHeaders };
-  const token = getStoredToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  let paceStatus = 'healthy';
+  if (consumptionPercent > 100) {
+    paceStatus = 'overbudget';
+  } else if (isCurrentMonth && consumptionPercent > timeElapsedPercent + 15) {
+    paceStatus = 'warning';
+  } else if (consumptionPercent >= 80) {
+    paceStatus = 'caution';
   }
-  const uid = getStoredUserId();
-  if (uid) {
-    headers['x-user-id'] = uid;
-  }
-  return headers;
-}
 
-/**
- * Envoltorio centralizado para peticiones a la API con autenticación e intercepción de 401
- */
-async function apiFetch(endpoint, options = {}) {
-  const headers = defaultHeaders(options.headers || {});
-  const res = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    headers
+  const natureBreakdown = {
+    esencial: { budgeted: 0, spent: 0, remaining: 0, count: 0 },
+    no_esencial: { budgeted: 0, spent: 0, remaining: 0, count: 0 },
+    ahorro: { budgeted: 0, spent: 0, remaining: 0, count: 0 }
+  };
+
+  enrichedCategories.forEach((cat) => {
+    (cat.items || []).forEach((item) => {
+      const nat = item.nature || 'esencial';
+      if (natureBreakdown[nat]) {
+        natureBreakdown[nat].budgeted += item.budgeted || 0;
+        natureBreakdown[nat].spent += item.spent || 0;
+        natureBreakdown[nat].remaining += item.remaining || 0;
+        natureBreakdown[nat].count += 1;
+      }
+    });
   });
 
-  if (res.status === 401) {
-    clearAuthSession();
-    window.dispatchEvent(new CustomEvent('auth:expired'));
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || 'Tu sesión ha expirado o no es válida. Por favor ingresa nuevamente.');
-  }
+  const isOwner = Boolean(!budget.userId || budget.userId === userId);
+  const sharesList = Array.isArray(budget.shares) ? budget.shares : [];
 
-  return res;
+  return {
+    ...budget,
+    month: normMonth,
+    isMain: Boolean(budget.isMain),
+    nature: budget.nature || 'esencial',
+    natureBreakdown,
+    categories: enrichedCategories,
+    totalBudgeted,
+    totalSpent,
+    remaining,
+    dailyAllowance: Math.round(dailyAllowance * 100) / 100,
+    daysInMonth,
+    currentDay,
+    daysRemaining,
+    daysElapsed,
+    timeElapsedPercent,
+    consumptionPercent,
+    paceStatus,
+    isCurrentMonth,
+    exchangeRateUsdCrc: settings.exchangeRateUsdCrc || 515,
+    isOwner,
+    isShared: sharesList.length > 0 || !isOwner,
+    shares: sharesList
+  };
+}
+
+// Helpers internos de Firestore
+async function fetchAllBudgetsRaw() {
+  const snap = await getDocs(collection(db, 'budgets'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function fetchAllVouchersRaw() {
+  const snap = await getDocs(collection(db, 'vouchers'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function fetchAllRulesRaw() {
+  const snap = await getDocs(collection(db, 'rules'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function fetchSettingsRaw() {
+  const ref = doc(db, 'settings', 'global');
+  const snap = await getDoc(ref);
+  const defaults = {
+    currency: 'CRC',
+    exchangeRateUsdCrc: 515,
+    activeBudgetId: null,
+    emailFilters: { allowedSenders: [], subjectKeywords: [] }
+  };
+  return snap.exists() ? { ...defaults, ...snap.data() } : defaults;
+}
+
+async function syncUserProfile(firebaseUser) {
+  const ref = doc(db, 'users', firebaseUser.uid);
+  const snap = await getDoc(ref);
+  const existing = snap.exists() ? snap.data() : {};
+
+  const profile = {
+    id: firebaseUser.uid,
+    email: firebaseUser.email,
+    name: existing.name || firebaseUser.displayName || firebaseUser.email.split('@')[0],
+    picture: firebaseUser.photoURL || existing.picture || '',
+    avatar: existing.avatar || '👨‍💼',
+    role: 'admin',
+    activeBudgetId: existing.activeBudgetId || null,
+    preferences: existing.preferences || {
+      accent: 'emerald',
+      theme: 'slate',
+      density: 'comfortable'
+    },
+    updatedAt: new Date().toISOString()
+  };
+
+  await setDoc(ref, stripUndefined(profile), { merge: true });
+  return profile;
 }
 
 export const api = {
-  // Carga agrupada de alto rendimiento para inicialización rápida
-  async getInitialData(month = '') {
-    if (isGAS()) {
-      return callGAS('getAllInitialData', { month });
+  isConfigured() {
+    return isFirebaseConfigured;
+  },
+
+  getAllowedEmails() {
+    return ALLOWED_EMAILS;
+  },
+
+  // ---------------- AUTENTICACIÓN GOOGLE CON FIREBASE ----------------
+  subscribeAuth(onUserChange, onAuthError) {
+    if (!isFirebaseConfigured || !auth) {
+      onUserChange(null);
+      return () => {};
     }
-    const [user, budgetsRes, vouchersRes, rulesRes, settingsRes] = await Promise.all([
-      this.getCurrentUser(),
-      this.getBudgets(month),
-      this.getVouchers('all', '', month),
-      this.getRules(),
-      this.getSettings()
-    ]);
-    return {
-      currentUser: user,
-      budgets: budgetsRes.budgets || [],
-      activeBudgetId: budgetsRes.activeBudgetId || (budgetsRes.budgets || [])[0]?.id,
-      vouchers: vouchersRes || [],
-      rules: rulesRes || [],
-      settings: settingsRes || {}
+
+    let resolvedOnce = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!resolvedOnce) {
+        onUserChange(null);
+      }
+    }, 4500);
+
+    // Resolver resultado si vino de signInWithRedirect (móviles)
+    getRedirectResult(auth).catch((err) => {
+      if (onAuthError && err?.message) {
+        onAuthError(err.message);
+      }
+    });
+
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      resolvedOnce = true;
+      clearTimeout(fallbackTimer);
+
+      if (!firebaseUser) {
+        onUserChange(null);
+        return;
+      }
+
+      if (!firebaseUser.emailVerified || !isEmailAllowed(firebaseUser.email)) {
+        const attemptedEmail = firebaseUser.email || 'desconocida';
+        await signOut(auth).catch(() => {});
+        onUserChange(null);
+        if (onAuthError) {
+          onAuthError(
+            `Acceso denegado para "${attemptedEmail}". Esta aplicación es privada y solo permite acceso a la cuenta autorizada.`
+          );
+        }
+        return;
+      }
+
+      try {
+        const profile = await syncUserProfile(firebaseUser);
+        onUserChange(profile);
+      } catch (err) {
+        console.error('Error sincronizando perfil en Firestore:', err);
+        if (onAuthError) {
+          if (err.code === 'permission-denied') {
+            onAuthError(
+              'Permiso denegado en Firestore. Verifica que las reglas de seguridad (firestore.rules) estén publicadas en Firebase.'
+            );
+          } else {
+            onAuthError(err.message || 'Error conectando con Firebase.');
+          }
+        }
+        onUserChange({
+          id: firebaseUser.uid,
+          email: firebaseUser.email,
+          name: firebaseUser.displayName || 'Kevin',
+          picture: firebaseUser.photoURL || '',
+          avatar: '👨‍💼',
+          role: 'admin',
+          preferences: { accent: 'emerald', theme: 'slate', density: 'comfortable' }
+        });
+      }
+    });
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsub();
     };
   },
 
-  // Presupuestos Dinámicos
-  async getBudgets(month = '') {
-    if (isGAS()) return callGAS('getBudgets', { month });
-    const res = await apiFetch(`/budgets?month=${month}`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al obtener presupuestos');
+  async loginWithGooglePopup() {
+    if (!isFirebaseConfigured || !auth || !googleProvider) {
+      throw new Error('Firebase no está configurado todavía.');
     }
-    return res.json();
+
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const firebaseUser = result.user;
+
+      if (!firebaseUser.emailVerified || !isEmailAllowed(firebaseUser.email)) {
+        const attemptedEmail = firebaseUser.email || 'desconocida';
+        await signOut(auth);
+        throw new Error(
+          `Acceso denegado para "${attemptedEmail}". Solo la cuenta de Gmail autorizada puede ingresar.`
+        );
+      }
+
+      return await syncUserProfile(firebaseUser);
+    } catch (err) {
+      // Fallback automático si el navegador bloquea popups (ej. Safari móvil)
+      if (err.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+        throw new Error('Inicio de sesión cancelado.');
+      }
+      if (err.code === 'auth/unauthorized-domain') {
+        throw new Error(
+          `El dominio "${window.location.hostname}" no está autorizado en Firebase Authentication -> Settings -> Authorized domains.`
+        );
+      }
+      throw err;
+    }
+  },
+
+  async logout() {
+    if (auth) {
+      await signOut(auth).catch(() => {});
+    }
+    return true;
+  },
+
+  async getCurrentUser() {
+    if (!auth || !auth.currentUser) return null;
+    if (!isEmailAllowed(auth.currentUser.email)) return null;
+    return syncUserProfile(auth.currentUser);
+  },
+
+  async updateUserPreferences(payload) {
+    const user = requireAuth();
+    const ref = doc(db, 'users', user.uid);
+    const snap = await getDoc(ref);
+    const current = snap.exists() ? snap.data() : {};
+
+    const nextPreferences = payload.preferences
+      ? { ...(current.preferences || {}), ...payload.preferences }
+      : {
+          ...(current.preferences || {}),
+          ...(payload.accent ? { accent: payload.accent } : {}),
+          ...(payload.theme ? { theme: payload.theme } : {}),
+          ...(payload.density ? { density: payload.density } : {})
+        };
+
+    const updated = {
+      id: user.uid,
+      email: user.email,
+      name: payload.name || current.name || user.displayName || 'Kevin',
+      picture: user.photoURL || current.picture || '',
+      avatar: payload.avatar || current.avatar || '👨‍💼',
+      role: 'admin',
+      activeBudgetId: current.activeBudgetId || null,
+      preferences: nextPreferences,
+      updatedAt: new Date().toISOString()
+    };
+
+    await setDoc(ref, stripUndefined(updated), { merge: true });
+    return updated;
+  },
+
+  // ---------------- SUSCRIPCIÓN EN TIEMPO REAL ----------------
+  subscribeRealtime(onChange) {
+    if (!isFirebaseConfigured || !db || !auth?.currentUser) return () => {};
+    let timer = null;
+    const trigger = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => onChange(), 200);
+    };
+
+    const unsubBudgets = onSnapshot(collection(db, 'budgets'), trigger, (err) =>
+      console.warn('Snapshot budgets:', err.code)
+    );
+    const unsubVouchers = onSnapshot(collection(db, 'vouchers'), trigger, (err) =>
+      console.warn('Snapshot vouchers:', err.code)
+    );
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubBudgets();
+      unsubVouchers();
+    };
+  },
+
+  // ---------------- PRESUPUESTOS ----------------
+  async getBudgets(month = '') {
+    const user = requireAuth();
+    const [allBudgets, allVouchers, settings] = await Promise.all([
+      fetchAllBudgetsRaw(),
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+
+    const targetMonth = month ? normalizeMonth(month) : '';
+    const filtered = targetMonth
+      ? allBudgets.filter((b) => {
+          const bMonth = normalizeMonth(b.month);
+          return bMonth === targetMonth || bMonth === 'none';
+        })
+      : allBudgets;
+
+    // Ordenar: principales primero, luego más recientes
+    filtered.sort((a, b) => {
+      if (Boolean(b.isMain) !== Boolean(a.isMain)) return b.isMain ? 1 : -1;
+      return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+    });
+
+    const enriched = filtered
+      .map((b) => computeEnrichedBudget(b, user.uid, allVouchers, settings))
+      .filter(Boolean);
+
+    let activeId = settings.activeBudgetId || null;
+    if (!activeId || !enriched.some((b) => b.id === activeId)) {
+      activeId = enriched[0]?.id || null;
+    }
+
+    return {
+      activeBudgetId: activeId,
+      budgets: enriched
+    };
   },
 
   async getBudget(id) {
-    if (isGAS()) return callGAS('getBudget', { id });
-    const res = await apiFetch(`/budgets/${id}`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al cargar presupuesto');
-    }
-    return res.json();
+    const user = requireAuth();
+    const [snap, allVouchers, settings] = await Promise.all([
+      getDoc(doc(db, 'budgets', id)),
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+    return computeEnrichedBudget({ id: snap.id, ...snap.data() }, user.uid, allVouchers, settings);
   },
 
   async setActiveBudget(budgetId) {
-    if (isGAS()) return callGAS('setActiveBudget', { budgetId });
-    const res = await apiFetch('/budgets/active', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ budgetId })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al establecer presupuesto activo');
-    }
-    return res.json();
+    const user = requireAuth();
+    await setDoc(
+      doc(db, 'settings', 'global'),
+      { activeBudgetId: budgetId || null, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    await setDoc(
+      doc(db, 'users', user.uid),
+      { activeBudgetId: budgetId || null, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    return { success: true, activeBudgetId: budgetId };
   },
 
   async createBudget(payload) {
-    if (isGAS()) return callGAS('createBudget', payload);
-    const res = await apiFetch('/budgets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al crear presupuesto');
+    const user = requireAuth();
+    let categories = payload.categories;
+    if (!Array.isArray(categories) || categories.length === 0) {
+      categories = getCategoriesByTemplate(payload.template, payload.currency);
     }
-    return res.json();
+
+    const id = generateId('bgt');
+    const nowIso = new Date().toISOString();
+    const newBudget = {
+      id,
+      name: (payload.name || 'Nuevo Presupuesto').trim(),
+      month: payload.month ? normalizeMonth(payload.month) : 'none',
+      currency: payload.currency || 'CRC',
+      icon: payload.icon || 'Folder',
+      incomeEstimate: Number(payload.incomeEstimate) || 0,
+      nature: payload.nature || 'esencial',
+      isMain: Boolean(payload.isMain),
+      categories,
+      shares: [],
+      userId: user.uid,
+      ownerEmail: user.email,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    await setDoc(doc(db, 'budgets', id), stripUndefined(newBudget));
+    await this.setActiveBudget(id);
+
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(newBudget, user.uid, allVouchers, settings);
   },
 
   async updateBudget(id, payload) {
-    if (isGAS()) return callGAS('updateBudget', { id, ...payload });
-    const res = await apiFetch(`/budgets/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al actualizar presupuesto');
-    }
-    return res.json();
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+
+    const budget = { id: snap.id, ...snap.data() };
+    if (payload.name !== undefined) budget.name = payload.name;
+    if (payload.month !== undefined) budget.month = normalizeMonth(payload.month);
+    if (payload.currency !== undefined) budget.currency = payload.currency;
+    if (payload.icon !== undefined) budget.icon = payload.icon;
+    if (payload.incomeEstimate !== undefined) budget.incomeEstimate = Number(payload.incomeEstimate) || 0;
+    if (payload.nature !== undefined) budget.nature = payload.nature;
+    if (payload.isMain !== undefined) budget.isMain = Boolean(payload.isMain);
+    if (payload.categories !== undefined) budget.categories = payload.categories;
+    budget.updatedAt = new Date().toISOString();
+
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async deleteBudget(id) {
-    if (isGAS()) return callGAS('deleteBudget', { id });
-    const res = await apiFetch(`/budgets/${id}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Error al eliminar presupuesto');
-    }
-    return res.json();
+    requireAuth();
+    await deleteDoc(doc(db, 'budgets', id));
+    return { success: true };
   },
 
   async cloneBudget(id, targetMonth, newName) {
-    if (isGAS()) return callGAS('cloneBudget', { id, targetMonth, newName });
-    const res = await apiFetch(`/budgets/${id}/clone`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetMonth, newName })
-    });
-    if (!res.ok) throw new Error('Error al duplicar presupuesto');
-    return res.json();
+    const user = requireAuth();
+    const snap = await getDoc(doc(db, 'budgets', id));
+    if (!snap.exists()) throw new Error('Presupuesto origen no encontrado');
+    const source = snap.data();
+
+    const clonedId = generateId('bgt');
+    const nowIso = new Date().toISOString();
+    const cloned = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: clonedId,
+      month: targetMonth ? normalizeMonth(targetMonth) : source.month,
+      name: (newName || `${source.name} (Copia)`).trim(),
+      userId: user.uid,
+      ownerEmail: user.email,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    await setDoc(doc(db, 'budgets', clonedId), stripUndefined(cloned));
+    await this.setActiveBudget(clonedId);
+
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(cloned, user.uid, allVouchers, settings);
   },
 
   async shareBudget(id, email, role = 'editor') {
-    if (isGAS()) return callGAS('shareBudget', { id, email, role });
-    const res = await apiFetch(`/budgets/${id}/share`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, role })
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Error al compartir presupuesto');
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+    const budget = { id: snap.id, ...snap.data() };
+    const shares = Array.isArray(budget.shares) ? [...budget.shares] : [];
+    const normalized = String(email || '').trim().toLowerCase();
+    if (normalized && !shares.some((s) => s.email === normalized)) {
+      shares.push({ email: normalized, role });
     }
-    return res.json();
+    budget.shares = shares;
+    budget.updatedAt = new Date().toISOString();
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async unshareBudget(id, email) {
-    if (isGAS()) return callGAS('unshareBudget', { id, email });
-    const res = await apiFetch(`/budgets/${id}/share/${encodeURIComponent(email)}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Error al quitar acceso compartido');
-    }
-    return res.json();
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+    const budget = { id: snap.id, ...snap.data() };
+    const normalized = String(email || '').trim().toLowerCase();
+    budget.shares = (budget.shares || []).filter((s) => s.email !== normalized);
+    budget.updatedAt = new Date().toISOString();
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
-  async getBudgetExpenses(budgetId) {
-    if (isGAS()) return callGAS('getBudgetExpenses', { budgetId });
-    const res = await apiFetch(`/budgets/${budgetId}/expenses`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al obtener historial de gastos');
-    }
-    return res.json();
-  },
+  // ---------------- CATEGORÍAS E ITEMS ----------------
+  async addCategory(budgetId, name, icon = 'Folder') {
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', budgetId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
 
-  async deleteExpense(voucherId) {
-    if (isGAS()) return callGAS('deleteVoucher', { voucherId });
-    const res = await apiFetch(`/vouchers/${voucherId}`, {
-      method: 'DELETE'
+    const budget = { id: snap.id, ...snap.data() };
+    const categories = Array.isArray(budget.categories) ? [...budget.categories] : [];
+    categories.push({
+      id: generateId('cat'),
+      name: (name || 'Nueva Categoría').trim(),
+      icon: icon || 'Folder',
+      items: []
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al eliminar gasto');
-    }
-    return res.json();
-  },
+    budget.categories = categories;
+    budget.updatedAt = new Date().toISOString();
 
-  async updateExpense(voucherId, data) {
-    if (isGAS()) return callGAS('updateVoucher', { voucherId, data });
-    const res = await apiFetch(`/vouchers/${voucherId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al actualizar gasto');
-    }
-    return res.json();
-  },
-
-  // Partidas y Categorías
-  async addCategory(budgetId, name, icon) {
-    if (isGAS()) return callGAS('addCategory', { budgetId, name, icon });
-    const res = await apiFetch(`/budgets/${budgetId}/category`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, icon })
-    });
-    if (!res.ok) throw new Error('Error al agregar categoría');
-    return res.json();
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async deleteCategory(budgetId, catId) {
-    if (isGAS()) return callGAS('deleteCategory', { budgetId, catId });
-    const res = await apiFetch(`/budgets/${budgetId}/category/${catId}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) throw new Error('Error al eliminar categoría');
-    return res.json();
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', budgetId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+
+    const budget = { id: snap.id, ...snap.data() };
+    budget.categories = (budget.categories || []).filter((c) => c.id !== catId);
+    budget.updatedAt = new Date().toISOString();
+
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async saveItem({ budgetId, categoryId, itemId, subcategoryId, name, budgeted, nature }) {
+    const user = requireAuth();
     const targetItemId = subcategoryId || itemId;
-    if (isGAS()) {
-      return callGAS('saveItem', {
-        budgetId,
-        categoryId,
-        itemId: targetItemId,
-        name,
-        budgeted,
-        nature
+    const ref = doc(db, 'budgets', budgetId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+
+    const budget = { id: snap.id, ...snap.data() };
+    const categories = Array.isArray(budget.categories) ? [...budget.categories] : [];
+    const catIdx = categories.findIndex((c) => c.id === categoryId);
+    if (catIdx === -1) throw new Error('Categoría no encontrada');
+
+    const cat = { ...categories[catIdx] };
+    const items = Array.isArray(cat.items) ? [...cat.items] : [];
+    const existingIdx = targetItemId ? items.findIndex((i) => i.id === targetItemId) : -1;
+
+    if (existingIdx !== -1) {
+      items[existingIdx] = {
+        ...items[existingIdx],
+        name: name !== undefined ? name : items[existingIdx].name,
+        budgeted: budgeted !== undefined ? Number(budgeted) || 0 : items[existingIdx].budgeted,
+        nature: nature !== undefined ? nature : items[existingIdx].nature || 'esencial'
+      };
+    } else {
+      items.push({
+        id: targetItemId || generateId('it'),
+        name: name || 'Nueva Subcategoría',
+        budgeted: Number(budgeted) || 0,
+        nature: nature || 'esencial'
       });
     }
-    const res = await apiFetch(`/budgets/${budgetId}/item`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ categoryId, itemId: targetItemId, subcategoryId: targetItemId, name, budgeted, nature })
-    });
-    if (!res.ok) throw new Error('Error al guardar subcategoría');
-    return res.json();
+
+    cat.items = items;
+    categories[catIdx] = cat;
+    budget.categories = categories;
+    budget.updatedAt = new Date().toISOString();
+
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async deleteItem(budgetId, categoryId, itemId) {
-    if (isGAS()) return callGAS('deleteItem', { budgetId, categoryId, itemId });
-    const res = await apiFetch(`/budgets/${budgetId}/category/${categoryId}/item/${itemId}`, {
-      method: 'DELETE'
+    const user = requireAuth();
+    const ref = doc(db, 'budgets', budgetId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Presupuesto no encontrado');
+
+    const budget = { id: snap.id, ...snap.data() };
+    budget.categories = (budget.categories || []).map((c) => {
+      if (c.id !== categoryId) return c;
+      return {
+        ...c,
+        items: (c.items || []).filter((i) => i.id !== itemId)
+      };
     });
-    if (!res.ok) throw new Error('Error al eliminar subcategoría');
-    return res.json();
+    budget.updatedAt = new Date().toISOString();
+
+    await setDoc(ref, stripUndefined(budget));
+    const [allVouchers, settings] = await Promise.all([
+      fetchAllVouchersRaw(),
+      fetchSettingsRaw()
+    ]);
+    return computeEnrichedBudget(budget, user.uid, allVouchers, settings);
   },
 
   async saveSubcategory(params) {
@@ -367,443 +948,266 @@ export const api = {
   },
 
   async updateIncome(budgetId, amount) {
-    if (isGAS()) return callGAS('updateIncome', { budgetId, amount });
-    const res = await apiFetch(`/budgets/${budgetId}/income`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount })
-    });
-    if (!res.ok) throw new Error('Error al actualizar ingreso');
-    return res.json();
+    return this.updateBudget(budgetId, { incomeEstimate: Number(amount) || 0 });
   },
 
-  // Vouchers
+  // ---------------- GASTOS Y VOUCHERS ----------------
   async getVouchers(status = 'all', budgetId = '', month = '') {
-    if (isGAS()) return callGAS('getVouchers', { status, budgetId, month });
-    const params = new URLSearchParams();
-    if (status) params.append('status', status);
-    if (budgetId) params.append('budgetId', budgetId);
-    if (month) params.append('month', month);
-    const res = await apiFetch(`/vouchers?${params.toString()}`);
-    if (!res.ok) throw new Error('Error al obtener comprobantes');
-    return res.json();
+    requireAuth();
+    let vouchers = await fetchAllVouchersRaw();
+    if (status && status !== 'all') {
+      vouchers = vouchers.filter((v) => v.status === status);
+    }
+    if (budgetId) {
+      vouchers = vouchers.filter((v) => v.budgetId === budgetId);
+    }
+    if (month) {
+      const target = normalizeMonth(month);
+      vouchers = vouchers.filter((v) => String(v.date || '').startsWith(target));
+    }
+    vouchers.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+    return vouchers;
   },
 
-  async classifyVoucher(payload) {
-    if (isGAS()) return callGAS('classifyVoucher', payload);
-    const res = await apiFetch('/vouchers/classify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('Error al clasificar comprobante');
-    return res.json();
-  },
-
-  async dismissVoucher(voucherId) {
-    if (isGAS()) return callGAS('dismissVoucher', { voucherId });
-    const res = await apiFetch('/vouchers/dismiss', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voucherId })
-    });
-    if (!res.ok) throw new Error('Error al descartar comprobante');
-    return res.json();
-  },
-
-  async deleteVoucher(voucherId) {
-    if (isGAS()) return callGAS('deleteVoucher', { voucherId });
-    const res = await apiFetch('/vouchers/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ voucherId })
-    });
-    if (!res.ok) throw new Error('Error al eliminar comprobante');
-    return res.json();
+  async getBudgetExpenses(budgetId) {
+    requireAuth();
+    const all = await fetchAllVouchersRaw();
+    return all
+      .filter((v) => v.budgetId === budgetId && v.status === 'classified')
+      .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
   },
 
   async addManualVoucher(payload) {
-    if (isGAS()) return callGAS('addManualVoucher', payload);
-    const res = await apiFetch('/vouchers/manual', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('Error al registrar comprobante');
-    return res.json();
+    const user = requireAuth();
+    const id = generateId('vch');
+    const nowIso = new Date().toISOString();
+    const voucher = {
+      id,
+      budgetId: payload.targetBudgetId || payload.budgetId || null,
+      userId: user.uid,
+      amount: Number(payload.amount) || 0,
+      currency: payload.currency || 'CRC',
+      merchant: (payload.merchant || payload.customMerchant || payload.description || 'Gasto manual').trim(),
+      description: (payload.description || payload.notes || payload.merchant || '').trim(),
+      date: payload.date || nowIso.slice(0, 10),
+      categoryId: payload.categoryId || null,
+      itemId: payload.itemId || payload.subcategoryId || null,
+      categoryName: payload.categoryName || '',
+      itemName: payload.itemName || '',
+      status: payload.categoryId ? 'classified' : 'pending',
+      paymentMethod: payload.paymentMethod || payload.card || 'Manual',
+      bank: payload.bank || '',
+      reference: payload.reference || '',
+      rawText: payload.rawText || '',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    await setDoc(doc(db, 'vouchers', id), stripUndefined(voucher));
+    return voucher;
   },
 
-  async seedDemoVouchers() {
-    if (isGAS()) return callGAS('seedDemoVouchers');
-    const res = await apiFetch('/vouchers/demo-seed', {
-      method: 'POST'
-    });
-    if (!res.ok) throw new Error('Error al cargar datos de prueba');
-    return res.json();
-  },
+  async classifyVoucher(payload) {
+    const user = requireAuth();
+    const ref = doc(db, 'vouchers', payload.voucherId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Comprobante no encontrado');
 
-  // Atajos de Apple (Shortcuts) y Sugerencias Inteligentes
-  async getExpenseSuggestion({ merchant, card }) {
-    if (isGAS()) return callGAS('getExpenseSuggestion', { merchant, card });
-    const params = new URLSearchParams();
-    if (merchant) params.append('merchant', merchant);
-    if (card) params.append('card', card);
-    const res = await apiFetch(`/shortcuts/suggest?${params.toString()}`);
-    if (!res.ok) return { success: false, hasSuggestion: false, suggestion: null };
-    return res.json();
-  },
+    const voucher = { id: snap.id, ...snap.data() };
+    voucher.budgetId = payload.budgetId;
+    voucher.categoryId = payload.categoryId;
+    voucher.itemId = payload.itemId || null;
+    voucher.status = 'classified';
+    voucher.updatedAt = new Date().toISOString();
 
-  async getShortcutsOptions() {
-    if (isGAS()) return callGAS('getShortcutsOptions');
-    const res = await apiFetch('/shortcuts/options');
-    if (!res.ok) throw new Error('Error al consultar opciones de presupuestos');
-    return res.json();
-  },
-
-  async addShortcutExpense(payload) {
-    if (isGAS()) return callGAS('addShortcutExpense', payload);
-    const res = await apiFetch('/shortcuts/expense', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al registrar gasto desde Atajo');
+    if (payload.budgetId) {
+      const bSnap = await getDoc(doc(db, 'budgets', payload.budgetId));
+      if (bSnap.exists()) {
+        const budget = bSnap.data();
+        const cat = (budget.categories || []).find((c) => c.id === payload.categoryId);
+        if (cat) {
+          voucher.categoryName = cat.name;
+          const it = (cat.items || []).find((i) => i.id === payload.itemId);
+          if (it) voucher.itemName = it.name;
+        }
+      }
     }
-    return res.json();
-  },
 
-  // Ajustes y Configuración
-  async getSettings() {
-    if (isGAS()) return callGAS('getSettings');
-    const res = await apiFetch('/settings');
-    if (!res.ok) throw new Error('Error al obtener ajustes');
-    return res.json();
-  },
+    await setDoc(ref, stripUndefined(voucher));
 
-  async regenerateToken() {
-    if (isGAS()) return callGAS('regenerateToken');
-    const res = await apiFetch('/settings/regenerate-token', { method: 'POST' });
-    if (!res.ok) throw new Error('Error al regenerar token');
-    return res.json();
-  },
-
-  async getEmailConfig() {
-    if (isGAS()) return callGAS('getEmailConfig');
-    const res = await apiFetch('/email/config');
-    if (!res.ok) throw new Error('Error al obtener configuración de correo');
-    return res.json();
-  },
-
-  async saveEmailConfig(config) {
-    if (isGAS()) return callGAS('saveEmailConfig', config);
-    const res = await apiFetch('/email/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
-    });
-    if (!res.ok) throw new Error('Error al guardar configuración de correo');
-    return res.json();
-  },
-
-  async testEmailConfig(config) {
-    if (isGAS()) return callGAS('testEmailConfig', config);
-    const res = await apiFetch('/email/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Error al probar conexión IMAP');
+    if (payload.createRule && payload.ruleKeyword) {
+      await this.addRule({
+        userId: user.uid,
+        keyword: String(payload.ruleKeyword).trim().toLowerCase(),
+        budgetId: payload.budgetId,
+        categoryId: payload.categoryId,
+        itemId: payload.itemId || null
+      });
     }
-    return res.json();
+
+    return voucher;
   },
 
-  async syncEmail() {
-    if (isGAS()) return callGAS('syncGmail');
-    const res = await apiFetch('/email/sync', {
-      method: 'POST'
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Error sincronizando por IMAP');
+  async updateExpense(voucherId, data) {
+    requireAuth();
+    const ref = doc(db, 'vouchers', voucherId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Gasto no encontrado');
+
+    const existing = { id: snap.id, ...snap.data() };
+    const updated = {
+      ...existing,
+      ...data,
+      amount: data.amount !== undefined ? Number(data.amount) || 0 : existing.amount,
+      itemId: data.itemId || data.subcategoryId || existing.itemId,
+      budgetId: data.targetBudgetId || data.budgetId || existing.budgetId,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (updated.budgetId && updated.categoryId) {
+      const bSnap = await getDoc(doc(db, 'budgets', updated.budgetId));
+      if (bSnap.exists()) {
+        const budget = bSnap.data();
+        const cat = (budget.categories || []).find((c) => c.id === updated.categoryId);
+        if (cat) {
+          updated.categoryName = cat.name;
+          const it = (cat.items || []).find((i) => i.id === updated.itemId);
+          if (it) updated.itemName = it.name;
+        }
+      }
     }
-    return res.json();
+
+    await setDoc(ref, stripUndefined(updated));
+    return updated;
   },
 
-  // Filtros de Correo
-  async getEmailFilters() {
-    if (isGAS()) return callGAS('getEmailFilters');
-    const res = await apiFetch('/email/filters');
-    if (!res.ok) throw new Error('Error al obtener filtros de correo');
-    return res.json();
+  async dismissVoucher(voucherId) {
+    requireAuth();
+    const ref = doc(db, 'vouchers', voucherId);
+    await setDoc(ref, { status: 'dismissed', updatedAt: new Date().toISOString() }, { merge: true });
+    return { success: true };
   },
 
-  async saveEmailFilters(filters) {
-    if (isGAS()) return callGAS('saveEmailFilters', filters);
-    const res = await apiFetch('/email/filters', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(filters)
-    });
-    if (!res.ok) throw new Error('Error al guardar filtros de correo');
-    return res.json();
+  async deleteVoucher(voucherId) {
+    requireAuth();
+    await deleteDoc(doc(db, 'vouchers', voucherId));
+    return { success: true };
   },
 
-  async addAllowedSender(sender) {
-    if (isGAS()) return callGAS('addAllowedSender', { sender });
-    const res = await apiFetch('/email/filters/sender', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender })
-    });
-    if (!res.ok) throw new Error('Error al agregar remitente');
-    return res.json();
+  async deleteExpense(voucherId) {
+    return this.deleteVoucher(voucherId);
   },
 
-  async removeAllowedSender(sender) {
-    if (isGAS()) return callGAS('removeAllowedSender', { sender });
-    const res = await apiFetch('/email/filters/sender', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender })
-    });
-    if (!res.ok) throw new Error('Error al eliminar remitente');
-    return res.json();
+  async getExpenseSuggestion({ merchant }) {
+    try {
+      requireAuth();
+      if (!merchant) return { success: true, hasSuggestion: false, suggestion: null };
+      const rules = await fetchAllRulesRaw();
+      const needle = String(merchant).trim().toLowerCase();
+      const matched = rules.find((r) => r.keyword && needle.includes(String(r.keyword).toLowerCase()));
+      if (!matched) return { success: true, hasSuggestion: false, suggestion: null };
+      return {
+        success: true,
+        hasSuggestion: true,
+        suggestion: {
+          budgetId: matched.budgetId,
+          categoryId: matched.categoryId,
+          itemId: matched.itemId
+        }
+      };
+    } catch (e) {
+      return { success: false, hasSuggestion: false, suggestion: null };
+    }
   },
 
-  async addSubjectKeyword(keyword) {
-    if (isGAS()) return callGAS('addSubjectKeyword', { keyword });
-    const res = await apiFetch('/email/filters/keyword', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keyword })
-    });
-    if (!res.ok) throw new Error('Error al agregar palabra clave');
-    return res.json();
-  },
-
-  async removeSubjectKeyword(keyword) {
-    if (isGAS()) return callGAS('removeSubjectKeyword', { keyword });
-    const res = await apiFetch('/email/filters/keyword', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keyword })
-    });
-    if (!res.ok) throw new Error('Error al eliminar palabra clave');
-    return res.json();
-  },
-
-  // Reglas
+  // ---------------- REGLAS ----------------
   async getRules() {
-    if (isGAS()) return callGAS('getRules');
-    const res = await apiFetch('/rules');
-    if (!res.ok) throw new Error('Error al obtener reglas');
-    return res.json();
+    requireAuth();
+    return fetchAllRulesRaw();
   },
 
   async addRule(rule) {
-    if (isGAS()) return callGAS('addRule', rule);
-    const res = await apiFetch('/rules', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(rule)
-    });
-    if (!res.ok) throw new Error('Error al guardar regla');
-    return res.json();
+    const user = requireAuth();
+    const id = rule.id || generateId('rul');
+    const newRule = {
+      id,
+      userId: user.uid,
+      keyword: String(rule.keyword || '').trim().toLowerCase(),
+      budgetId: rule.budgetId || null,
+      categoryId: rule.categoryId || null,
+      itemId: rule.itemId || null,
+      createdAt: new Date().toISOString()
+    };
+    await setDoc(doc(db, 'rules', id), stripUndefined(newRule));
+    return newRule;
   },
 
   async deleteRule(ruleId) {
-    if (isGAS()) return callGAS('deleteRule', { ruleId });
-    const res = await apiFetch(`/rules/${ruleId}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) throw new Error('Error al eliminar regla');
-    return res.json();
+    requireAuth();
+    await deleteDoc(doc(db, 'rules', ruleId));
+    return { success: true };
   },
 
-  // ---------------- AUTENTICACIÓN POR CÓDIGOS (PIN) ----------------
-  async getProfiles() {
-    if (isGAS()) {
-      try {
-        return await callGAS('getProfiles');
-      } catch (e) {
-        console.warn('Error al obtener perfiles de Sheets, usando respaldo:', e);
-      }
-    }
-    return [
-      { id: 'usr_kevin', name: 'Kevin', avatar: '👨‍💼', role: 'admin' },
-      { id: 'usr_esposa', name: 'Esposa', avatar: '👩‍💼', role: 'admin' }
-    ];
+  // ---------------- AJUSTES Y COMPATIBILIDAD ----------------
+  async getSettings() {
+    requireAuth();
+    return fetchSettingsRaw();
   },
 
-  async loginWithPin(userId, pin) {
-    if (isGAS()) {
-      const res = await callGAS('loginWithPin', { userId, pin });
-      if (!res.success) throw new Error(res.error || 'Código incorrecto');
-      saveAuthSession(res.user, 'pin_session');
-      return res.user;
-    }
-    if ((userId === 'usr_kevin' && pin === '1234') || (userId === 'usr_esposa' && pin === '5678') || pin.length === 4) {
-      const user = {
-        id: userId,
-        name: userId === 'usr_kevin' ? 'Kevin' : 'Esposa',
-        avatar: userId === 'usr_kevin' ? '👨‍💼' : '👩‍💼',
-        role: 'admin',
-        preferences: { accent: userId === 'usr_kevin' ? 'emerald' : 'rose', theme: 'slate', density: 'comfortable' }
-      };
-      saveAuthSession(user, 'pin_session');
-      return user;
-    }
-    throw new Error('Código incorrecto');
+  async getEmailFilters() {
+    const s = await this.getSettings();
+    return s.emailFilters || { allowedSenders: [], subjectKeywords: [] };
   },
 
-  async getCurrentUser() {
-    try {
-      const saved = safeStorageGet('budget_app_user');
-      if (saved) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {}
-    return null;
+  async saveEmailFilters(filters) {
+    requireAuth();
+    await setDoc(
+      doc(db, 'settings', 'global'),
+      { emailFilters: filters, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    return filters;
   },
 
-  async register(payload) {
-    if (isGAS()) {
-      const u = await callGAS('register', payload);
-      saveAuthSession(u, 'gas_session_token');
-      return u;
-    }
-    const res = await fetch(`${BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al crear cuenta');
-    }
-    const data = await res.json();
-    saveAuthSession(data.user, data.token);
-    return data.user;
+  async addAllowedSender(sender) {
+    const filters = await this.getEmailFilters();
+    const allowedSenders = Array.from(new Set([...(filters.allowedSenders || []), sender]));
+    return this.saveEmailFilters({ ...filters, allowedSenders });
   },
 
-  async login(payload) {
-    if (isGAS()) {
-      const u = await callGAS('login', payload);
-      saveAuthSession(u, 'gas_session_token');
-      return u;
-    }
-    const res = await fetch(`${BASE_URL}/auth/login`, {
-      method: 'POST',
-      headers: defaultHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al iniciar sesión');
-    }
-    const data = await res.json();
-    saveAuthSession(data.user, data.token);
-    return data.user;
+  async removeAllowedSender(sender) {
+    const filters = await this.getEmailFilters();
+    const allowedSenders = (filters.allowedSenders || []).filter((s) => s !== sender);
+    return this.saveEmailFilters({ ...filters, allowedSenders });
   },
 
-  async logout() {
-    clearAuthSession();
-    if (isGAS()) {
-      try {
-        await callGAS('logout');
-      } catch (e) {}
-      return true;
-    }
-    try {
-      await apiFetch('/auth/logout', { method: 'POST' });
-    } catch (e) {}
-    return true;
+  async addSubjectKeyword(keyword) {
+    const filters = await this.getEmailFilters();
+    const subjectKeywords = Array.from(new Set([...(filters.subjectKeywords || []), keyword]));
+    return this.saveEmailFilters({ ...filters, subjectKeywords });
+  },
+
+  async removeSubjectKeyword(keyword) {
+    const filters = await this.getEmailFilters();
+    const subjectKeywords = (filters.subjectKeywords || []).filter((k) => k !== keyword);
+    return this.saveEmailFilters({ ...filters, subjectKeywords });
   },
 
   async getFamilyMembers() {
-    if (isGAS()) {
-      try {
-        return await callGAS('getFamilyMembers');
-      } catch (e) {
-        return [];
-      }
-    }
-    try {
-      const res = await apiFetch('/auth/family-members');
-      if (!res.ok) return [];
-      return res.json();
-    } catch (e) {
-      return [];
-    }
+    requireAuth();
+    const snap = await getDocs(collection(db, 'users'));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   },
 
-  async getGoogleClientId() {
-    if (isGAS()) return { clientId: '' };
-    try {
-      const res = await fetch(`${BASE_URL}/auth/google-client-id`);
-      if (!res.ok) return { clientId: '' };
-      return res.json();
-    } catch (e) {
-      return { clientId: '' };
-    }
+  async syncEmail() {
+    return { success: false, message: 'Sincronización automática de correo no está activa en modo estático.' };
   },
 
-  async changePin(currentPin, newPin) {
-    if (isGAS()) return callGAS('changePin', { currentPin, newPin });
-    const res = await apiFetch('/auth/change-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPin, newPin })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al cambiar PIN');
-    }
-    return res.json();
+  async seedDemoVouchers() {
+    return { success: true };
   },
 
-  async loginWithGoogle(credential) {
-    if (isGAS()) return callGAS('loginWithGoogle', { credential });
-    const res = await fetch(`${BASE_URL}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al autenticar con Google');
-    }
-    const data = await res.json();
-    saveAuthSession(data.user, data.token);
-    return data.user;
-  },
-
-  async updateUserPreferences(payload) {
-    if (isGAS()) {
-      const u = await callGAS('updateUserPreferences', payload);
-      if (u) {
-        saveAuthSession(u, getStoredToken());
-      }
-      return u;
-    }
-    const res = await apiFetch('/auth/preferences', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Error al guardar preferencias');
-    }
-    const data = await res.json();
-    if (data.user) {
-      const storedToken = getStoredToken();
-      saveAuthSession(data.user, storedToken);
-    }
-    return data.user;
+  async regenerateToken() {
+    return { token: '' };
   }
 };
