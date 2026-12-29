@@ -389,20 +389,26 @@ function computeEnrichedBudget(budget, userId, allVouchers, settings) {
   };
 }
 
-// Helpers internos de Firestore
+// Helpers internos de Firestore (ignoran documentos legacy encriptados con _enc: true del servidor anterior)
 async function fetchAllBudgetsRaw() {
   const snap = await getDocs(collection(db, 'budgets'));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((b) => !b._enc && (typeof b.name === 'string' && b.name.trim() !== ''));
 }
 
 async function fetchAllVouchersRaw() {
   const snap = await getDocs(collection(db, 'vouchers'));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((v) => !v._enc);
 }
 
 async function fetchAllRulesRaw() {
   const snap = await getDocs(collection(db, 'rules'));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((r) => !r._enc);
 }
 
 async function fetchSettingsRaw() {
@@ -414,7 +420,10 @@ async function fetchSettingsRaw() {
     activeBudgetId: null,
     emailFilters: { allowedSenders: [], subjectKeywords: [] }
   };
-  return snap.exists() ? { ...defaults, ...snap.data() } : defaults;
+  if (!snap.exists()) return defaults;
+  const data = snap.data();
+  if (data && data._enc) return defaults;
+  return { ...defaults, ...data };
 }
 
 async function syncUserProfile(firebaseUser) {
