@@ -85,32 +85,23 @@ export function ShareBudgetModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div 
-              className="brand-icon" 
-              style={{ 
-                width: '40px', 
-                height: '40px', 
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(79, 70, 229, 0.35))',
-                color: 'var(--accent-indigo)' 
-              }}
-            >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="brand-icon" style={{ background: 'var(--accent-indigo-bg)', borderColor: 'rgba(99, 102, 241, 0.35)', color: 'var(--accent-indigo)' }}>
               <Users size={20} />
             </div>
             <div>
-              <h3 className="modal-title" style={{ fontSize: '1.25rem' }}>
+              <h3 className="modal-title">
                 Compartir Presupuesto
               </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                "{budget.name}" • Solo las personas que invites tendrán acceso a este presupuesto
+              <p className="type-caption" style={{ color: 'var(--text-muted)' }}>
+                "{budget.name}" • Solo las personas que invites tendrán acceso
               </p>
             </div>
           </div>
-          <button className="delete-btn" onClick={onClose} title="Cerrar">✕</button>
+          <button type="button" className="delete-btn" onClick={onClose} title="Cerrar">✕</button>
         </div>
 
-        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="modal-body" style={{ gap: '24px' }}>
           {error && (
             <div style={{
               padding: '10px 14px',

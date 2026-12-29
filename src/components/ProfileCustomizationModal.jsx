@@ -67,65 +67,44 @@ export function ProfileCustomizationModal({
         className="modal-content profile-customization-sheet"
         onClick={(e) => e.stopPropagation()}
         style={{
-          maxWidth: '540px',
-          width: '95%',
+          maxWidth: '544px',
+          width: '100%',
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
-          overflow: 'hidden',
-          borderRadius: 'var(--radius-lg)',
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          boxShadow: 'var(--shadow-md)'
+          overflow: 'hidden'
         }}
       >
-        {/* Cabecera Minimalista */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '18px 22px',
-          borderBottom: '1px solid var(--border-subtle)',
-          background: 'var(--bg-glass)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              background: 'var(--accent-bg)',
-              color: 'var(--accent-color)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
+        {/* Cabecera */}
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="brand-icon">
               <Palette size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              <h3 className="modal-title" style={{ margin: 0 }}>
                 Perfil & Personalización
               </h3>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-                Ajusta el estilo y colores a tu gusto
+              <p className="type-caption" style={{ color: 'var(--text-muted)', margin: 0 }}>
+                Ajusta el estilo, tema y colores a tu gusto
               </p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {savedSuccess && (
-              <span style={{
+              <span className="type-caption" style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                fontSize: '0.72rem',
                 color: 'var(--accent-color)',
                 background: 'var(--accent-bg)',
-                padding: '3px 8px',
+                padding: '4px 8px',
                 borderRadius: 'var(--radius-full)',
-                fontWeight: 600
+                fontWeight: 700
               }}>
-                <CheckCircle2 size={13} /> Guardado
+                <CheckCircle2 size={14} /> Guardado
               </span>
             )}
             <button
@@ -133,7 +112,6 @@ export function ProfileCustomizationModal({
               className="delete-btn"
               onClick={onClose}
               title="Cerrar"
-              style={{ padding: '6px' }}
             >
               <X size={18} />
             </button>
@@ -142,12 +120,12 @@ export function ProfileCustomizationModal({
 
         {/* Contenido con Scroll */}
         <div style={{
-          padding: '20px 22px',
+          padding: '24px',
           overflowY: 'auto',
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
-          gap: '22px'
+          gap: '24px'
         }}>
           {/* Tarjeta de Usuario */}
           <div style={{

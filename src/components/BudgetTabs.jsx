@@ -17,19 +17,7 @@ export function BudgetTabs({
   onDeleteBudget
 }) {
   return (
-    <div 
-      className="budget-tabs-container"
-      style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        gap: '10px', 
-        marginBottom: '20px', 
-        overflowX: 'auto', 
-        flexWrap: 'nowrap',
-        paddingBottom: '6px',
-        WebkitOverflowScrolling: 'touch'
-      }}
-    >
+    <div className="budget-tabs-container">
       {budgets.map((b) => {
         const isActive = b.id === activeBudgetId;
         const sym = b.currency === 'USD' ? '$' : '₡';
@@ -41,55 +29,40 @@ export function BudgetTabs({
           <div
             key={b.id}
             onClick={() => onSelectBudget(b.id)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '10px 16px',
-              borderRadius: 'var(--radius-md)',
-              background: isActive ? 'var(--accent-bg)' : 'var(--bg-card)',
-              border: `1px solid ${isActive ? 'var(--accent-color)' : 'var(--border-subtle)'}`,
-              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-              boxShadow: isActive ? 'var(--shadow-glow-accent)' : 'none',
-              flexShrink: 0,
-              whiteSpace: 'nowrap'
-            }}
+            className={`budget-tab-pill${isActive ? ' active' : ''}`}
           >
             <div style={{
-              width: '28px',
-              height: '28px',
+              width: '32px',
+              height: '32px',
               borderRadius: 'var(--radius-sm)',
               background: isActive ? 'var(--accent-bg)' : 'var(--bg-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: isActive ? 'var(--accent-color)' : 'var(--text-muted)'
+              color: isActive ? 'var(--accent-color)' : 'var(--text-muted)',
+              flexShrink: 0
             }}>
               <IconComponent size={16} />
             </div>
 
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontWeight: 800, fontSize: '0.92rem', color: isActive ? 'var(--text-primary)' : 'inherit' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span className="type-body" style={{ fontWeight: 700, color: isActive ? 'var(--text-primary)' : 'inherit' }}>
                   {b.name}
                 </span>
 
                 {b.isMain && (
                   <span
                     title="Presupuesto Principal"
+                    className="type-overline"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '2px',
-                      padding: '1px 6px',
-                      borderRadius: '8px',
-                      fontSize: '0.66rem',
-                      fontWeight: 700,
-                      backgroundColor: 'var(--accent-amber-bg)',
-                      color: 'var(--accent-amber)',
-                      border: '1px solid rgba(245, 158, 11, 0.35)'
+                      gap: '4px',
+                      padding: '2px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--accent-amber-bg)',
+                      color: 'var(--accent-amber)'
                     }}
                   >
                     <Star size={10} fill="currentColor" />
@@ -100,17 +73,15 @@ export function BudgetTabs({
                 {(b.isShared || (b.sharedWith && b.sharedWith.length > 0)) && (
                   <span
                     title={b.isOwner === false ? `Compartido por ${b.ownerName || 'Propietario'}` : `Compartido con ${b.sharedWith?.length} personas`}
+                    className="type-overline"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '3px',
-                      padding: '1px 6px',
-                      borderRadius: '8px',
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      backgroundColor: 'var(--accent-indigo-bg)',
-                      color: 'var(--accent-indigo)',
-                      border: '1px solid rgba(99, 102, 241, 0.4)'
+                      gap: '4px',
+                      padding: '2px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--accent-indigo-bg)',
+                      color: 'var(--accent-indigo)'
                     }}
                   >
                     <Users size={10} />
@@ -118,18 +89,19 @@ export function BudgetTabs({
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.85, fontFamily: 'monospace' }}>
+
+              <div className="type-caption font-mono" style={{ color: 'var(--text-muted)' }}>
                 {fund > 0
                   ? `${sym} ${budgeted.toLocaleString('es-CR')} / ${sym} ${fund.toLocaleString('es-CR')}`
                   : `${sym} ${budgeted.toLocaleString('es-CR')} presupuestado`}
               </div>
             </div>
 
-            {/* Eliminar presupuesto si es el propietario y hay más de 1 */}
             {budgets.length > 1 && b.isOwner !== false && (
               <button
-                className="delete-btn"
-                style={{ padding: '4px', marginLeft: '4px', opacity: isActive ? 0.8 : 0.4 }}
+                type="button"
+                className="delete-btn row-quiet-action"
+                style={{ marginLeft: '4px' }}
                 title="Eliminar este presupuesto"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -138,25 +110,22 @@ export function BudgetTabs({
                   }
                 }}
               >
-                <Trash2 size={13} />
+                <Trash2 size={14} />
               </button>
             )}
           </div>
         );
       })}
 
-      {/* Botón para añadir nuevo presupuesto */}
+      {/* Botón silencioso para crear nuevo presupuesto */}
       <button
         type="button"
         className="btn btn-secondary"
         onClick={onOpenCreateBudget}
         style={{
-          padding: '10px 16px',
           borderStyle: 'dashed',
           borderColor: 'var(--border-highlight)',
-          fontSize: '0.85rem',
-          flexShrink: 0,
-          whiteSpace: 'nowrap'
+          flexShrink: 0
         }}
       >
         <Plus size={16} style={{ color: 'var(--accent-color)' }} />

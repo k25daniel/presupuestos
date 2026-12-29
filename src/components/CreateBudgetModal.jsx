@@ -57,20 +57,20 @@ export function CreateBudgetModal({
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-content" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div className="brand-icon" style={{ width: '38px', height: '38px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="brand-icon">
               <PlusCircle size={20} />
             </div>
             <div>
-              <h3 className="modal-title" style={{ fontSize: '1.2rem' }}>
+              <h3 className="modal-title">
                 Crear Nuevo Presupuesto
               </h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Personaliza un presupuesto para tu hogar, un viaje específico o cualquier meta
+              <p className="type-caption" style={{ color: 'var(--text-muted)' }}>
+                Personaliza un presupuesto mensual para tu hogar o meta
               </p>
             </div>
           </div>
-          <button className="delete-btn" onClick={onClose}>✕</button>
+          <button type="button" className="delete-btn" onClick={onClose}>✕</button>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -90,7 +90,7 @@ export function CreateBudgetModal({
             </div>
 
             {/* Moneda y Monto Proyectado */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '16px' }}>
               <div>
                 <label className="form-label">Moneda</label>
                 <select
@@ -162,27 +162,28 @@ export function CreateBudgetModal({
             </div>
 
             {/* Jerarquía: Presupuesto Principal vs Secundario */}
-            <div 
+            <div
               style={{
                 background: isMain ? 'var(--accent-amber-bg)' : 'var(--bg-subtle)',
                 border: `1px solid ${isMain ? 'rgba(245, 158, 11, 0.4)' : 'var(--border-subtle)'}`,
-                borderRadius: 'var(--radius-sm)',
-                padding: '10px 14px',
+                borderRadius: 'var(--radius-md)',
+                padding: '16px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                gap: '16px',
                 cursor: 'pointer'
-              }} 
+              }}
               onClick={() => setIsMain(!isMain)}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.2rem' }}>⭐</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <span style={{ fontSize: '1.25rem' }}>⭐</span>
                 <div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <div className="type-body" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                     Establecer como Presupuesto Principal
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    Los demás presupuestos actuarán como presupuestos secundarios vinculados.
+                  <div className="type-caption" style={{ color: 'var(--text-muted)' }}>
+                    Los demás presupuestos actuarán como presupuestos secundarios.
                   </div>
                 </div>
               </div>
@@ -191,7 +192,7 @@ export function CreateBudgetModal({
                 checked={isMain}
                 onChange={(e) => setIsMain(e.target.checked)}
                 onClick={(e) => e.stopPropagation()}
-                style={{ width: '18px', height: '18px', accentColor: '#f59e0b' }}
+                style={{ width: '16px', height: '16px', accentColor: '#f59e0b' }}
               />
             </div>
 

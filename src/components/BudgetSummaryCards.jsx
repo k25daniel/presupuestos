@@ -37,29 +37,29 @@ export function BudgetSummaryCards({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '24px' }}>
-      {/* Gráfico de Distribución del Presupuesto */}
+    <section className="summary-stack" aria-label="Resumen del presupuesto mensual">
+      {/* PUNTO FOCAL PRINCIPAL (Capa 2 Vidrio Elevado) */}
       <CompletionRadialChart budget={budget} allBudgets={allBudgets} />
 
-      {/* 3 Tarjetas Claras del Presupuesto Mensual */}
-      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>
+      {/* FRANJA DE 3 MÉTRICAS CLAVE AGRUPADAS POR PROXIMIDAD (Capa 1 Vidrio) */}
+      <div className="kpi-grid">
         {/* 1. Fondo / Meta Total del Mes */}
-        <div className="glass-panel kpi-card">
+        <div className={`glass-layer-1 kpi-card${!hasFund ? ' kpi-card-focal' : ''}`}>
           <div className="kpi-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="kpi-title">Fondo / Meta del Mes</span>
               <InfoTooltip
                 title="Tu Fondo Total"
                 content="Es el dinero total que tienes disponible este mes para repartir entre todas tus categorías."
               />
             </div>
-            <div className="kpi-icon-wrap" style={{ background: 'var(--accent-bg)', color: 'var(--accent-color)' }}>
-              <Wallet size={18} />
+            <div className="kpi-icon-wrap">
+              <Wallet size={16} />
             </div>
           </div>
 
           {isEditingIncome ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <input
                 type="number"
                 className="item-input-budgeted"
@@ -67,12 +67,11 @@ export function BudgetSummaryCards({
                 onChange={(e) => setIncomeVal(e.target.value)}
                 onKeyDown={handleKeyDown}
                 autoFocus
-                style={{ width: '100%', maxWidth: '190px' }}
+                style={{ width: '100%', maxWidth: '184px' }}
               />
               <button
                 type="button"
-                className="btn btn-primary"
-                style={{ padding: '6px 10px' }}
+                className="btn btn-primary btn-icon"
                 onClick={handleSaveIncome}
                 title="Guardar fondo"
               >
@@ -86,16 +85,15 @@ export function BudgetSummaryCards({
               </div>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className={hasFund ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
                 title="Editar tu fondo total del mes"
                 onClick={() => {
                   setIncomeVal(fundTotal || '');
                   setIsEditingIncome(true);
                 }}
-                style={{ padding: '5px 10px', fontSize: '0.76rem', gap: '5px' }}
               >
-                <Edit2 size={13} />
-                <span>{hasFund ? 'Editar' : 'Definir'}</span>
+                <Edit2 size={12} />
+                <span>{hasFund ? 'Editar' : 'Definir Fondo'}</span>
               </button>
             </div>
           )}
@@ -106,9 +104,9 @@ export function BudgetSummaryCards({
         </div>
 
         {/* 2. Total Presupuestado */}
-        <div className="glass-panel kpi-card">
+        <div className="glass-layer-1 kpi-card">
           <div className="kpi-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="kpi-title">Total Presupuestado</span>
               <InfoTooltip
                 title="Total Asignado"
@@ -116,7 +114,7 @@ export function BudgetSummaryCards({
               />
             </div>
             <div className="kpi-icon-wrap" style={{ background: 'var(--accent-cyan-bg)', color: 'var(--accent-cyan)' }}>
-              <Target size={18} />
+              <Target size={16} />
             </div>
           </div>
 
@@ -126,9 +124,9 @@ export function BudgetSummaryCards({
 
           {hasFund ? (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: '4px' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Del fondo asignado</span>
-                <span style={{ fontWeight: 700, color: isOverFund ? 'var(--accent-rose)' : 'var(--text-primary)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <span className="type-caption" style={{ color: 'var(--text-muted)' }}>Del fondo asignado</span>
+                <span className="type-caption font-mono" style={{ fontWeight: 700, color: isOverFund ? 'var(--accent-rose)' : 'var(--text-primary)' }}>
                   {percentAssigned}%
                 </span>
               </div>
@@ -147,9 +145,9 @@ export function BudgetSummaryCards({
         </div>
 
         {/* 3. Disponible por Asignar / Excedido */}
-        <div className="glass-panel kpi-card">
+        <div className={`glass-layer-1 kpi-card${hasFund ? ' kpi-card-focal' : ''}`}>
           <div className="kpi-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="kpi-title">
                 {!hasFund
                   ? 'Sin Asignar'
@@ -180,11 +178,11 @@ export function BudgetSummaryCards({
               }}
             >
               {isOverFund ? (
-                <AlertTriangle size={18} />
+                <AlertTriangle size={16} />
               ) : isExact ? (
-                <CheckCircle2 size={18} />
+                <CheckCircle2 size={16} />
               ) : (
-                <PiggyBank size={18} />
+                <PiggyBank size={16} />
               )}
             </div>
           </div>
@@ -223,6 +221,6 @@ export function BudgetSummaryCards({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

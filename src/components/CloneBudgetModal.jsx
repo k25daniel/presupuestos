@@ -48,97 +48,76 @@ export function CloneBudgetModal({
     <div className="modal-overlay" onClick={onClose}>
       <div 
         className="modal-content" 
-        style={{ maxWidth: '520px', width: '92%' }} 
+        style={{ maxWidth: '520px' }} 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div 
-              className="brand-icon" 
-              style={{ 
-                width: '42px', 
-                height: '42px', 
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(16, 185, 129, 0.25))',
-                color: 'var(--accent-indigo)' 
-              }}
-            >
-              <Copy size={22} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="brand-icon">
+              <Copy size={20} />
             </div>
             <div>
-              <h3 className="modal-title" style={{ fontSize: '1.25rem' }}>
+              <h3 className="modal-title">
                 Duplicar Presupuesto
               </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Copia "{budget?.name}" con sus categorías y metas intactas
+              <p className="type-caption" style={{ color: 'var(--text-muted)' }}>
+                Copia "{budget?.name}" con sus categorías y montos
               </p>
             </div>
           </div>
-          <button className="delete-btn" onClick={onClose} title="Cerrar">✕</button>
+          <button type="button" className="delete-btn" onClick={onClose} title="Cerrar">✕</button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {/* Nombre del nuevo presupuesto */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Nombre en el nuevo mes
-            </label>
-            <input
-              type="text"
-              className="form-input"
-              value={budgetName}
-              onChange={(e) => setBudgetName(e.target.value)}
-              placeholder="Ej. Presupuesto Familiar"
-              required
-              style={{ width: '100%' }}
-            />
-          </div>
-
-          {/* Mes Destino */}
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Mes destino
-            </label>
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '8px' }}>
-              <button
-                type="button"
-                className={`btn ${targetMonth === nextMonth ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: 1, fontSize: '0.85rem', padding: '8px 12px', gap: '6px' }}
-                onClick={() => setTargetMonth(nextMonth)}
-              >
-                <Sparkles size={14} />
-                <span>Próximo Mes ({formatMonthName(nextMonth)})</span>
-              </button>
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body">
+            <div>
+              <label className="form-label">Nombre en el nuevo mes</label>
+              <input
+                type="text"
+                className="form-input"
+                value={budgetName}
+                onChange={(e) => setBudgetName(e.target.value)}
+                placeholder="Ej. Presupuesto Familiar"
+                required
+                style={{ width: '100%' }}
+              />
             </div>
-            <input
-              type="month"
-              className="form-input"
-              value={targetMonth}
-              onChange={(e) => setTargetMonth(e.target.value)}
-              style={{ width: '100%', fontSize: '0.9rem' }}
-              required
-            />
+
+            <div>
+              <label className="form-label">Mes destino</label>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                <button
+                  type="button"
+                  className={`btn ${targetMonth === nextMonth ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ flex: 1 }}
+                  onClick={() => setTargetMonth(nextMonth)}
+                >
+                  <Sparkles size={14} />
+                  <span>Próximo Mes ({formatMonthName(nextMonth)})</span>
+                </button>
+              </div>
+              <input
+                type="month"
+                className="form-input"
+                value={targetMonth}
+                onChange={(e) => setTargetMonth(e.target.value)}
+                style={{ width: '100%' }}
+                required
+              />
+            </div>
+
+            <div className="glass-inset type-caption" style={{ padding: '16px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              ℹ️ <strong style={{ color: 'var(--text-primary)' }}>¿Qué se conserva?</strong>
+              <br />
+              Se copiarán tu Fondo / Meta, todas las categorías, subcategorías, montos presupuestados y colaboradores compartidos para el nuevo mes.
+            </div>
           </div>
 
-          <div style={{
-            background: 'var(--bg-subtle)',
-            padding: '12px 14px',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--border-subtle)',
-            fontSize: '0.8rem',
-            color: 'var(--text-secondary)',
-            lineHeight: 1.5
-          }}>
-            ℹ️ <strong style={{ color: 'var(--text-primary)' }}>¿Qué se conserva?</strong>
-            <br />
-            Se copiarán tu Fondo / Meta, todas las categorías, subcategorías, montos presupuestados y colaboradores compartidos para el nuevo mes.
-          </div>
-
-          <div className="modal-footer" style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+          <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
               Cancelar
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isSubmitting} style={{ gap: '6px' }}>
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
               <Check size={16} />
               <span>{isSubmitting ? 'Duplicando...' : 'Duplicar Presupuesto'}</span>
             </button>

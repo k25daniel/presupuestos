@@ -40,17 +40,17 @@ const NATURE_STYLES = {
   esencial: {
     bg: 'var(--accent-emerald-bg)',
     color: 'var(--accent-emerald)',
-    border: 'rgba(16, 185, 129, 0.35)'
+    border: 'rgba(16, 185, 129, 0.28)'
   },
   no_esencial: {
     bg: 'var(--accent-amber-bg)',
     color: 'var(--accent-amber)',
-    border: 'rgba(245, 158, 11, 0.35)'
+    border: 'rgba(245, 158, 11, 0.28)'
   },
   ahorro: {
     bg: 'var(--accent-indigo-bg)',
     color: 'var(--accent-indigo)',
-    border: 'rgba(99, 102, 241, 0.35)'
+    border: 'rgba(99, 102, 241, 0.28)'
   }
 };
 
@@ -105,34 +105,53 @@ export function BudgetTable({
   const categories = budget?.categories || [];
   const fundTotal = Number(budget?.incomeEstimate) || 0;
   const grandTotalBudgeted = Number(budget?.totalBudgeted) || 0;
-  // Base para porcentajes: tu Fondo / Meta si está definido, o el total presupuestado
   const percentBase = fundTotal > 0 ? fundTotal : grandTotalBudgeted;
   const percentLabel = fundTotal > 0 ? '% del Fondo' : '% del Total';
 
   return (
-    <div className="categories-container">
+    <section className="categories-container" aria-label="Categorías del presupuesto">
+      {/* Cabecera de Sección con Acción Principal Destacada */}
+      <div className="section-header-bar">
+        <div>
+          <h2 className="type-h2">Categorías del Presupuesto</h2>
+          <p className="type-caption" style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
+            {categories.length === 0
+              ? 'Agrega categorías para distribuir tu fondo mensual'
+              : `${categories.length} ${categories.length === 1 ? 'categoría configurada' : 'categorías configuradas'} en "${budget?.name}"`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setShowAddCategoryModal(true)}
+        >
+          <FolderPlus size={16} />
+          <span>Nueva Categoría</span>
+        </button>
+      </div>
+
       {/* Estado vacío cuando no hay categorías */}
       {categories.length === 0 && (
         <div
-          className="glass-panel"
+          className="glass-layer-1"
           style={{
             textAlign: 'center',
             padding: '48px 24px',
-            margin: '12px 0',
-            border: '1px dashed var(--border-highlight)'
+            borderStyle: 'dashed',
+            borderColor: 'var(--border-highlight)'
           }}
         >
-          <Folder size={44} style={{ color: 'var(--text-muted)', marginBottom: '12px', opacity: 0.6 }} />
-          <h4 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
+          <Folder size={40} style={{ color: 'var(--text-muted)', marginBottom: '16px', opacity: 0.6 }} />
+          <h3 className="type-h2" style={{ marginBottom: '8px' }}>
             Presupuesto en Blanco
-          </h4>
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', maxWidth: '440px', margin: '0 auto 20px auto', lineHeight: 1.5 }}>
+          </h3>
+          <p className="type-body" style={{ color: 'var(--text-secondary)', maxWidth: '440px', margin: '0 auto 24px auto' }}>
             Este presupuesto no tiene categorías todavía. Comienza creando una categoría para organizar las partidas de tu mes.
           </p>
           <button
             type="button"
             className="btn btn-primary"
-            style={{ padding: '10px 22px', fontSize: '0.92rem' }}
             onClick={() => setShowAddCategoryModal(true)}
           >
             <FolderPlus size={16} />
@@ -141,7 +160,7 @@ export function BudgetTable({
         </div>
       )}
 
-      {/* Lista de Categorías */}
+      {/* Lista de Categorías (Capa 1 Vidrio) */}
       {categories.map((category) => {
         const IconComponent = ICON_MAP[category.icon] || Folder;
         const items = category.items || category.subcategories || [];
@@ -149,22 +168,22 @@ export function BudgetTable({
         const catPercent = percentBase > 0 ? Math.round((totalBudgeted / percentBase) * 100) : 0;
 
         return (
-          <div key={category.id} className="glass-panel category-card">
-            {/* Header de Categoría */}
+          <article key={category.id} className="glass-layer-1 category-card">
+            {/* Cabecera de Categoría */}
             <div className="category-header">
               <div className="category-title-group">
                 <div className="category-icon-box">
-                  <IconComponent size={20} />
+                  <IconComponent size={18} />
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <h3 className="category-name">{category.name}</h3>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <div className="type-caption" style={{ color: 'var(--text-muted)' }}>
                     {items.length} {items.length === 1 ? 'partida' : 'partidas'}
                   </div>
                 </div>
               </div>
 
-              {/* Estadísticas de la categoría */}
+              {/* Totales de Categoría */}
               <div className="category-stats">
                 <div className="stat-pill">
                   <span className="stat-pill-label">Presupuestado</span>
@@ -195,9 +214,9 @@ export function BudgetTable({
               </div>
             </div>
 
-            {/* Barra de proporción de la categoría */}
-            <div style={{ padding: '0 20px', marginTop: '4px' }}>
-              <div className="progress-track" style={{ height: '5px' }}>
+            {/* Barra de proporción */}
+            <div style={{ padding: '0 24px', marginTop: '4px' }}>
+              <div className="progress-track">
                 <div
                   className="progress-fill accent"
                   style={{ width: `${Math.min(catPercent, 100)}%` }}
@@ -205,7 +224,7 @@ export function BudgetTable({
               </div>
             </div>
 
-            {/* Lista de Subcategorías */}
+            {/* Lista de Partidas */}
             <div className="items-list">
               {items.length > 0 && (
                 <div className="items-table-header">
@@ -217,7 +236,7 @@ export function BudgetTable({
               )}
 
               {items.length === 0 ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                <div className="type-body" style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)' }}>
                   No hay subcategorías en esta categoría aún. Agrega una abajo.
                 </div>
               ) : (
@@ -229,10 +248,10 @@ export function BudgetTable({
 
                   return (
                     <div key={item.id} className="item-row">
-                      {/* Nombre y Clasificación 50/30/20 */}
+                      {/* Nombre + Clasificación 50/30/20 */}
                       <div className="item-name-cell" style={{ justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0 }}>
-                          <span style={{ fontWeight: 600, fontSize: '0.92rem' }}>{item.name}</span>
+                          <span className="type-body" style={{ fontWeight: 600 }}>{item.name}</span>
 
                           <select
                             value={natKey}
@@ -246,16 +265,17 @@ export function BudgetTable({
                                 nature: e.target.value
                               });
                             }}
+                            className="type-overline"
                             style={{
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              borderRadius: '12px',
-                              padding: '2px 8px',
+                              borderRadius: 'var(--radius-full)',
+                              padding: '4px 8px',
                               cursor: 'pointer',
                               border: `1px solid ${natStyle.border}`,
                               background: natStyle.bg,
                               color: natStyle.color,
-                              outline: 'none'
+                              outline: 'none',
+                              textTransform: 'none',
+                              letterSpacing: '0.01em'
                             }}
                             title="Clasificar partida: Esencial (50%), No Esencial (30%), Ahorro (20%)"
                           >
@@ -271,7 +291,6 @@ export function BudgetTable({
                           </select>
                         </div>
 
-                        {/* Botón eliminar en móvil */}
                         <div className="mobile-only-row">
                           <button
                             type="button"
@@ -281,14 +300,13 @@ export function BudgetTable({
                               categoryId: category.id,
                               itemId: item.id
                             })}
-                            style={{ padding: '4px' }}
                           >
                             <Trash2 size={15} />
                           </button>
                         </div>
                       </div>
 
-                      {/* Monto Presupuestado Editable */}
+                      {/* Monto Presupuestado Editable + % */}
                       <div className="item-stats-group">
                         <div className="item-cell-wrap">
                           <span className="mobile-stat-label mobile-only-row">Monto ({currencySymbol})</span>
@@ -315,12 +333,11 @@ export function BudgetTable({
                           />
                         </div>
 
-                        {/* % del Total / Fondo */}
-                        <div className="item-progress-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '84px' }}>
-                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'right' }} className="font-mono">
+                        <div className="item-progress-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '88px' }}>
+                          <div className="type-caption font-mono" style={{ fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'right' }}>
                             {itemPercent}%
                           </div>
-                          <div className="progress-track" style={{ height: '4px', margin: 0 }}>
+                          <div className="progress-track" style={{ margin: 0 }}>
                             <div
                               className="progress-fill accent"
                               style={{ width: `${Math.min(itemPercent, 100)}%` }}
@@ -329,11 +346,11 @@ export function BudgetTable({
                         </div>
                       </div>
 
-                      {/* Botón Eliminar Desktop */}
+                      {/* Acción Secundaria Silenciosa (Desktop) */}
                       <div className="item-action-cell desktop-action-cell">
                         <button
                           type="button"
-                          className="delete-btn"
+                          className="delete-btn row-quiet-action"
                           title="Eliminar subcategoría"
                           onClick={() => onDeleteItem({
                             categoryId: category.id,
@@ -349,7 +366,7 @@ export function BudgetTable({
               )}
             </div>
 
-            {/* Footer: Formulario para añadir subcategoría */}
+            {/* Footer: Añadir Subcategoría */}
             <div className="category-footer">
               {addingItemInCat === category.id ? (
                 <form
@@ -379,18 +396,19 @@ export function BudgetTable({
                     className="select-input"
                     value={newItemNature}
                     onChange={(e) => setNewItemNature(e.target.value)}
-                    style={{ width: 'auto', minWidth: '140px', padding: '8px 34px 8px 10px', fontSize: '0.85rem' }}
+                    style={{ width: 'auto', minWidth: '144px' }}
                   >
                     <option value="esencial">🛡️ Esencial</option>
                     <option value="no_esencial">✨ No Esencial</option>
                     <option value="ahorro">🌱 Ahorro</option>
                   </select>
                   <button type="submit" className="btn btn-primary">
-                    <Check size={16} /> Guardar
+                    <Check size={16} />
+                    <span>Guardar</span>
                   </button>
                   <button
                     type="button"
-                    className="btn btn-secondary"
+                    className="btn btn-ghost"
                     onClick={() => {
                       setAddingItemInCat(null);
                       setNewItemName('');
@@ -404,45 +422,32 @@ export function BudgetTable({
               ) : (
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.82rem', padding: '6px 14px' }}
+                  className="btn btn-ghost btn-sm"
                   onClick={() => setAddingItemInCat(category.id)}
+                  style={{ color: 'var(--accent-color)', fontWeight: 700 }}
                 >
                   <Plus size={14} />
                   <span>Añadir Subcategoría</span>
                 </button>
               )}
             </div>
-          </div>
+          </article>
         );
       })}
 
-      {/* Botón para añadir nueva categoría */}
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px' }}>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ padding: '12px 28px', fontSize: '0.95rem' }}
-          onClick={() => setShowAddCategoryModal(true)}
-        >
-          <FolderPlus size={18} />
-          <span>Crear Nueva Categoría en "{budget?.name}"</span>
-        </button>
-      </div>
-
-      {/* Modal para Nueva Categoría */}
+      {/* Modal para Nueva Categoría (Capa 3 Vidrio) */}
       {showAddCategoryModal && (
         <div className="modal-overlay" onClick={() => setShowAddCategoryModal(false)}>
-          <div className="modal-content" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
-                <FolderPlus size={20} style={{ color: 'var(--accent-cyan)' }} />
+                <FolderPlus size={20} style={{ color: 'var(--accent-color)' }} />
                 Nueva Categoría
               </h3>
               <button type="button" className="delete-btn" onClick={() => setShowAddCategoryModal(false)}>✕</button>
             </div>
             <form onSubmit={handleAddCategorySubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="modal-body">
                 <div>
                   <label className="form-label">Nombre de la Categoría</label>
                   <input
@@ -494,6 +499,6 @@ export function BudgetTable({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

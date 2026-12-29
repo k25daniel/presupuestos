@@ -67,28 +67,26 @@ export function InfoTooltip({
 
       {isOpen && (
         <div
+          className="glass-layer-3"
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
             bottom: 'calc(100% + 8px)',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'var(--bg-dropdown)',
-            border: '1px solid var(--border-highlight)',
-            borderRadius: '12px',
-            padding: '12px 14px',
-            boxShadow: 'var(--shadow-md)',
+            borderRadius: 'var(--radius-md)',
+            padding: '16px',
             zIndex: 1000,
             width: 'max-content',
             maxWidth: '280px',
-            fontSize: '0.8rem',
+            fontSize: 'var(--text-caption)',
             color: 'var(--text-primary)',
-            lineHeight: 1.4,
+            lineHeight: 1.5,
             animation: 'fadeIn 0.15s ease-out'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '4px' }}>
-            <span style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--accent-cyan)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '4px' }}>
+            <span className="type-caption" style={{ fontWeight: 700, color: 'var(--accent-color)' }}>
               {title}
             </span>
             <button
